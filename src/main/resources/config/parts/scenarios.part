@@ -1,0 +1,80 @@
+# ==============================================================================
+# Scenario & Tree Topology Configuration
+# ==============================================================================
+
+# Maximum scenario-tree depth allowed before a safeguard is triggered. Default: 20
+# .tree.scenario.depth.safeguard=20
+
+# ------------------------------------------------------------------------------
+# Maximum scenario history depth retained before a safeguard is triggered. Default: 20
+# .tree.scenario.history.depth.safeguard=20
+
+# ------------------------------------------------------------------------------
+# Number of attempts used when retrying scenario sufficiency checks. Default: 9
+# .test.scenario.sufficiency.attempts=9
+
+# ------------------------------------------------------------------------------
+# Controls how strongly scenario selection favours unfinished work. Default: 4.5
+# .tree.completion.weight=4.5
+
+# ------------------------------------------------------------------------------
+# Weight assigned to scenarios when no explicit weight is configured. Default: 0.0
+# .tree.default.weight=0.0
+
+# ------------------------------------------------------------------------------
+# Default result used when a scenario fit cannot otherwise be determined. Default: false
+# .tree.fits.by.default=false
+
+# ------------------------------------------------------------------------------
+# Allows execution to continue when selecting scenarios fails. Default: false
+# .tree.ignore.failed.scenario.selection=false
+
+# ------------------------------------------------------------------------------
+# When true, leaf scenarios that have reached their target pass count are set to weight 0 and marked non-executable. Default: false
+.tree.exact.passes=true
+
+# ------------------------------------------------------------------------------
+# Enables 16:9 layout optimization and compaction for scenario execution trees. Default: true
+# .tree.progression.optimization=true
+
+# ==============================================================================
+# Test Node Weight Propagation
+# ==============================================================================
+
+# Includes downstream test nodes when propagating or calculating test node weights. Default: false
+# .tree.include.downstream=false
+
+# ------------------------------------------------------------------------------
+# Includes upstream test nodes when propagating or calculating test node weights. Default: false
+# .tree.include.upstream=false
+
+# ------------------------------------------------------------------------------
+# Resolves inherited scenarios through their superclass chain when determining scenario weights. Default: false
+# .tree.traverse.extensions=false
+
+# ==============================================================================
+# Notices and Warnings
+# ==============================================================================
+
+# Displays a notice when a scenario package contains no executable scenarios. Default: true
+# .tree.notify.about.empty.scenario.packages=true
+
+# ------------------------------------------------------------------------------
+# Displays a notice when a scenario does not fit the current execution conditions. Default: true
+.tree.scenario.does.not.fit.notice=false
+
+# ------------------------------------------------------------------------------
+# Displays a notice when a scenario cannot be executed. Default: true
+# .tree.scenario.not.executable.notice=true
+
+# ------------------------------------------------------------------------------
+# Demotes 'is not executable' notices to debug when a scenario is non-executable solely due to goal fulfillment (completed Mono, fulfilled Leaf under exactPasses, or a Node whose configured children are all fulfilled). Default: false
+.tree.mute.fulfilled.not.executable.notice=true
+
+# ------------------------------------------------------------------------------
+# Demotes empty-candidate-pool continuation notices ('Unable to fit any scenario among ...' and 'Tests will go on as requested') to debug in EXHAUSTIVE, resilient, or ignore-failed-selection modes. Default: false
+.tree.mute.empty.candidates.notice=true
+
+# ------------------------------------------------------------------------------
+# Demotes postflight downstream-weight change notices to debug when aggregating multiple instances of shared scenarios mounted under different parents. Default: false
+.tree.mute.downstream.weight.change.notice=true

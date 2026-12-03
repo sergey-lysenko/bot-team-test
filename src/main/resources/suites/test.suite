@@ -1,0 +1,16 @@
+# Smoke / Targeted Verification Suite for Bot Team
+.include=parts/Single-Test
+
+Workspace=1
+MeetingRoom=1
+TeamAdmin=1
+Archive=1
+Runs=1
+Storage=1
+Settings=1
+
+.test.headless=true
+.tree.include.downstream=true
+.tree.include.upstream=true
+.tree.traverse.extensions=true
+.tree.hide.off.branches=false

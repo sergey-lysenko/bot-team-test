@@ -1,0 +1,6 @@
+resolution=32*32
+scale=0
+colours=SURFACE_BG;6|55/100|84/100, SURFACE_DRAWER;6|10/100|25/100
+colours.amount=1|4
+colours.ignore=order,other
+colours.border=1/10

@@ -1,0 +1,208 @@
+# Format of this file is
+# Human readable description==Xpath locator or Css selector
+
+# App Shell & Navigation (MainLayout)
+App Layout==//vaadin-app-layout
+Drawer Toggle==//vaadin-drawer-toggle
+Drawer Opened==//vaadin-app-layout[@drawer-opened]
+Brand Title==//span[contains(@class, 'bt-brand')]
+Navbar Version Badge==//span[@data-testid='app-version-badge']
+Navbar Instance Badge==//span[@data-testid='instance-badge']
+Navbar Metrics Widget==//*[@data-testid='system-metrics-badge']
+Navbar Metrics Cpu==//*[@data-testid='system-metrics-cpu']
+Navbar Metrics Ram==//*[@data-testid='system-metrics-ram']
+Drawer Nav By Href==//a[contains(@class, 'bt-nav-item') and (@href='%1$s' or @href='/%1$s')]
+Drawer Workspace Link==//a[contains(@class, 'bt-nav-item') and (starts-with(@href, 'workspace/') or starts-with(@href, '/workspace/'))]
+Drawer Theme Footer==//div[contains(@class, 'bt-drawer-footer')]
+Nav Pending Proposals Badge==//span[@data-testid='nav-pending-proposals-badge']
+Lights Out Button==//vaadin-button[@data-testid='lights-out-btn']
+Lights Out Dialog==//vaadin-dialog-overlay[@opened and .//*[@data-testid='lights-out-agents-list']]
+Lights Out Agents List==//*[@data-testid='lights-out-agents-list']
+Lights Out Agent Checkbox==//*[@data-testid='lights-out-agents-list']//vaadin-checkbox
+Lights Out Snapshot Name==//vaadin-text-field[@data-testid='lights-out-snapshot-name']
+Lights Out Wait All==//vaadin-checkbox[@data-testid='lights-out-wait-all']
+Lights Out Gen Snapshot==//vaadin-checkbox[@data-testid='lights-out-gen-snapshot']
+Lights Out Open Print==//vaadin-checkbox[@data-testid='lights-out-open-print']
+Lights Out Export Sql==//vaadin-checkbox[@data-testid='lights-out-export-sql']
+Lights Out Include Sql Git==//vaadin-checkbox[@data-testid='lights-out-include-sql-git']
+Lights Out Commit Toggle==//vaadin-checkbox[@data-testid='lights-out-commit-toggle']
+Lights Out Commit Msg==//vaadin-text-field[@data-testid='lights-out-commit-msg']
+Lights Out Commit Agents==//vaadin-checkbox[@data-testid='lights-out-commit-agents']
+Lights Out Dirty Repos==//*[@data-testid='lights-out-dirty-repos']
+Lights Out Note==//vaadin-text-field[@data-testid='lights-out-note']
+Lights Out Run Button==//vaadin-button[@data-testid='lights-out-run-btn']
+Navbar Select==//vaadin-app-layout//*[@slot='navbar']//vaadin-select
+Navbar Cli Pill==//vaadin-app-layout//*[@slot='navbar']//span[contains(@class, 'bt-pill') and starts-with(normalize-space(.), 'CLI:')]
+Navbar Jira Pill==//vaadin-app-layout//*[@slot='navbar']//span[contains(@class, 'bt-pill') and starts-with(normalize-space(.), 'Jira:')]
+Navbar Running Pill==//vaadin-app-layout//*[@slot='navbar']//span[contains(@class, 'bt-pill') and (normalize-space(.)='Idle' or starts-with(normalize-space(.), 'Running:'))]
+Navbar Analytics Link==//vaadin-app-layout//*[@slot='navbar']//a[contains(@class, 'bt-pill') and contains(normalize-space(.), 'Analytics')]
+Navbar Mobile Toggle==//vaadin-button[@data-testid='navbar-mobile-toggle']
+Navbar Bar==//vaadin-horizontal-layout[contains(@class, 'bt-navbar-bar')]
+Navbar Right==//vaadin-horizontal-layout[contains(@class, 'bt-navbar-right')]
+
+# Overlays & Dialogs
+Opened Overlay==//vaadin-combo-box-overlay[@opened] | //vaadin-dialog-overlay[@opened] | //vaadin-select-overlay[@opened]
+Opened Dialog==//vaadin-dialog-overlay[@opened]
+Dialog By Header==//vaadin-dialog-overlay[@opened and .//*[contains(normalize-space(.), '%s')]]
+Dialog Button==//vaadin-dialog-overlay[@opened]//vaadin-button[normalize-space(.)='%s']
+Dialog Text Field By Label==//vaadin-dialog-overlay[@opened]//vaadin-text-field[.//label[contains(normalize-space(.), '%s')]]
+Dialog Text Input By Label==//vaadin-dialog-overlay[@opened]//vaadin-text-field[.//label[contains(normalize-space(.), '%s')]]//input
+Dialog Labels And Helpers==//vaadin-dialog-overlay[@opened]//label[@slot='label'] | //vaadin-dialog-overlay[@opened]//*[@slot='helper']
+Dialog Text Area==//vaadin-dialog-overlay[@opened]//vaadin-text-area
+Dialog Text Area Input==//vaadin-dialog-overlay[@opened]//vaadin-text-area//textarea
+Dialog Markdown Preview==//vaadin-dialog-overlay[@opened]//*[contains(@class, 'bt-md')]
+Dialog Mono Path==//vaadin-dialog-overlay[@opened]//span[contains(@class, 'bt-mono')]
+Notification Toast==//vaadin-notification-card
+
+# Workspace View & Agent Panels
+Jira Column==//div[contains(@class, 'bt-col') and .//span[starts-with(normalize-space(.), 'Jira (')]]
+Jira Column Title==//div[contains(@class, 'bt-col')]//span[starts-with(normalize-space(.), 'Jira (')]
+Jira Column Subtitle==//div[contains(@class, 'bt-col') and .//span[starts-with(normalize-space(.), 'Jira (')]]//vaadin-vertical-layout/span[2]
+Jira New Issue Button==//div[contains(@class, 'bt-col') and .//span[starts-with(normalize-space(.), 'Jira (')]]//vaadin-button[contains(normalize-space(.), '+ Issue')]
+Jira Refresh Button==//div[contains(@class, 'bt-col') and .//span[starts-with(normalize-space(.), 'Jira (')]]//vaadin-button[normalize-space(.)='↻']
+Jira Search Field==//div[contains(@class, 'bt-col') and .//span[starts-with(normalize-space(.), 'Jira (')]]//vaadin-text-field
+Jira Search Input==//div[contains(@class, 'bt-col') and .//span[starts-with(normalize-space(.), 'Jira (')]]//vaadin-text-field//input
+Jira Search Go Button==//div[contains(@class, 'bt-col') and .//span[starts-with(normalize-space(.), 'Jira (')]]//vaadin-button[normalize-space(.)='Go']
+Jira Loading Marker==//div[contains(@class, 'bt-col') and .//span[starts-with(normalize-space(.), 'Jira (')]]//div[normalize-space(.)='Loading Jira issues...']
+Jira Issue Card==//div[contains(@class, 'bt-issue-card')]
+Jira Handoff Checkbox==//vaadin-checkbox[.//label[contains(normalize-space(.), 'Wake fresh session on handoff')]]
+Jira Comment Button==//div[contains(@class, 'bt-col') and .//span[starts-with(normalize-space(.), 'Jira (')]]//vaadin-button[contains(normalize-space(.), 'Comment')]
+Agent Panel==//div[contains(@class, 'bt-col') and .//div[contains(@class, 'bt-chat-log')] and .//vaadin-combo-box]
+Agent Chat Log==//div[@data-testid='agent-chat-log']
+Agent Memory Button==(//div[contains(@class, 'bt-col') and .//vaadin-combo-box]//vaadin-button[contains(normalize-space(.), 'Memory')])[1]
+Agent Chip==(//div[contains(@class, 'bt-col') and .//vaadin-combo-box]//span[contains(@class, 'bt-chip')])[1]
+Agent Composer Input==(//div[contains(@class, 'bt-col') and .//vaadin-combo-box]//vaadin-text-area//textarea)[1]
+Agent Status Pill==//div[contains(@class, 'bt-col') and .//vaadin-combo-box]//span[contains(@class, 'bt-pill') and (normalize-space(.)='Awake' or starts-with(normalize-space(.), 'Running'))]
+Agent Repo Label==//div[contains(@class, 'bt-col') and .//vaadin-combo-box]//span[contains(@class, 'bt-mono')]
+Agent Sleep Button==//div[contains(@class, 'bt-col') and .//vaadin-combo-box]//vaadin-button[contains(normalize-space(.), 'Sleep')]
+Agent Wake Fresh Button==//div[contains(@class, 'bt-col') and .//vaadin-combo-box]//vaadin-button[contains(normalize-space(.), 'Wake Fresh')]
+Agent Send Button==//div[contains(@class, 'bt-col') and .//vaadin-combo-box]//vaadin-button[@data-testid='agent-send-btn']
+Agent Archive Button==(//div[contains(@class, 'bt-col') and .//vaadin-combo-box]//vaadin-button[@data-testid='session-archive-btn'])[1]
+Agent Queue Button==(//div[contains(@class, 'bt-col') and .//vaadin-combo-box]//vaadin-button[@data-testid='agent-queue-btn'])[1]
+Agent Queue Panel==(//div[contains(@class, 'bt-col') and .//vaadin-combo-box]//div[@data-testid='agent-queue-panel'])[1]
+Queue Item==(//div[contains(@class, 'bt-col') and .//vaadin-combo-box]//div[@data-testid='agent-queue-panel'])[1]//div[@data-testid='queue-item']
+Queue Paused Badge==(//div[contains(@class, 'bt-col') and .//vaadin-combo-box]//div[@data-testid='agent-queue-panel'])[1]//span[@data-testid='queue-paused-badge']
+Queue Run Next Button==(//div[contains(@class, 'bt-col') and .//vaadin-combo-box]//div[@data-testid='agent-queue-panel'])[1]//vaadin-button[@data-testid='queue-run-next-btn']
+Queue Clear Button==(//div[contains(@class, 'bt-col') and .//vaadin-combo-box]//div[@data-testid='agent-queue-panel'])[1]//vaadin-button[@data-testid='queue-clear-btn']
+Queue Item Up Button==(//div[@data-testid='queue-item' and @data-queue-id='%s']//vaadin-button[@data-testid='queue-up-btn'])[1]
+Queue Item Down Button==(//div[@data-testid='queue-item' and @data-queue-id='%s']//vaadin-button[@data-testid='queue-down-btn'])[1]
+Queue Item Edit Button==(//div[@data-testid='queue-item' and @data-queue-id='%s']//vaadin-button[@data-testid='queue-edit-btn'])[1]
+Queue Item Remove Button==(//div[@data-testid='queue-item' and @data-queue-id='%s']//vaadin-button[@data-testid='queue-remove-btn'])[1]
+Not Found Card==//div[contains(@class, 'not-found-card')]
+Not Found Title==//div[contains(@class, 'not-found-card')]//h2[contains(@class, 'not-found-title')]
+Not Found Button==//div[contains(@class, 'not-found-card')]//vaadin-button[normalize-space(.)='%s']
+Workspace Pane Bar==//div[@data-testid='workspace-pane-bar']
+Workspace Pane All==//vaadin-button[@data-testid='ws-pane-all']
+Workspace Pane Jira==//vaadin-button[@data-testid='ws-pane-jira']
+Workspace Pane Agent==//div[@data-testid='workspace-pane-bar']//vaadin-button[starts-with(@data-testid, 'ws-pane-agent-')]
+
+# Meeting Room View
+Meeting Header==//span[@data-testid='room-header-title']
+Meeting Roster Header==//span[normalize-space(.)='Participants']
+Meeting Roster Item==//div[contains(@class, 'bt-roster-item')]
+Meeting Roster Item By Agent==//div[contains(@class, 'bt-roster-item') and contains(., '@%s')]
+Meeting Roster Selected==//div[contains(@class, 'bt-roster-item') and contains(@class, 'selected')]
+Meeting Select All Button==//div[contains(@class, 'bt-col') and .//span[normalize-space(.)='Participants']]//vaadin-button[normalize-space(.)='All']
+Meeting Select None Button==//div[contains(@class, 'bt-col') and .//span[normalize-space(.)='Participants']]//vaadin-button[normalize-space(.)='None']
+Meeting Push Pill==//span[contains(@class, 'bt-pill') and contains(normalize-space(.), '@Push')]
+Meeting Ambient Pill==//span[@data-testid='meeting-ambient-pill']
+Meeting Msg Count Pill==//span[contains(@class, 'bt-pill') and contains(normalize-space(.), 'msg')]
+Meeting Chat Log==//div[contains(@class, 'bt-chat-log')]
+Meeting Chat Log TestId==//div[@data-testid='meeting-chat-log']
+Meeting Message Card==//div[contains(@class, 'bt-chat-log')]//div[contains(concat(' ', normalize-space(@class), ' '), ' bt-msg ')]
+Meeting Message Header==//div[contains(@class, 'bt-chat-log')]//div[contains(concat(' ', normalize-space(@class), ' '), ' bt-msg ')]/vaadin-horizontal-layout/span | //div[contains(@class, 'bt-chat-log')]//div[contains(concat(' ', normalize-space(@class), ' '), ' bt-msg ')]/span
+Meeting Wake Tooltip==//div[contains(@class, 'bt-chat-log')]//div[contains(concat(' ', normalize-space(@class), ' '), ' bt-msg ')]//vaadin-tooltip
+Meeting Notify Bar==//span[contains(@class, 'bt-notify-bar')]
+Meeting Composer Input==//div[contains(@class, 'bt-meeting-chat-col')]//vaadin-text-area//textarea
+Meeting Send Button==//vaadin-button[normalize-space(.)='Send to Room']
+Meeting Clear Button==//vaadin-button[normalize-space(.)='Clear Room']
+Meeting Channel List==//div[@data-testid='channel-list']
+Meeting Channel Item==//div[@data-testid='channel-item']
+Meeting Channel By Id==//div[@data-testid='channel-item' and @data-room-id='%s']
+Meeting New Channel Button==//vaadin-button[@data-testid='new-channel-btn']
+Meeting Show Archived Checkbox==//vaadin-checkbox[@data-testid='show-archived-channels']
+Meeting Channel Settings Button==//vaadin-button[@data-testid='channel-settings-btn']
+Meeting Channel Pause Banner==//div[@data-testid='channel-pause-banner']
+Meeting Channel Archived Banner==//div[@data-testid='channel-archived-banner']
+Meeting New Channel Members==//vaadin-checkbox-group[@data-testid='new-channel-members']
+Meeting New Channel Slug==//vaadin-text-field[@data-testid='new-channel-slug']//input
+Meeting New Channel Title==//vaadin-text-field[@data-testid='new-channel-title']//input
+Meeting New Channel Purpose==//vaadin-text-field[@data-testid='new-channel-purpose']//input
+Meeting New Channel Hops==//vaadin-integer-field[@data-testid='new-channel-hops']//input
+Meeting Edit Channel Hops==//vaadin-integer-field[@data-testid='edit-channel-hops']//input
+Meeting Pane Bar==//div[@data-testid='meeting-pane-bar']
+Meeting Pane All==//vaadin-button[@data-testid='meeting-pane-all']
+Meeting Pane Chat==//vaadin-button[@data-testid='meeting-pane-chat']
+Meeting Pane Sidebar==//vaadin-button[@data-testid='meeting-pane-sidebar']
+Meeting Sidebar==//div[contains(@class, 'bt-meeting-sidebar')]
+Meeting Chat Col==//div[contains(@class, 'bt-meeting-chat-col')]
+
+# Team Admin View
+Section Heading Exact==//h3[normalize-space(.)='%s']
+Page Header Title==//h2[contains(@class, 'dashboard-title') and normalize-space(.)='%s']
+Add Workspace Button==//vaadin-button[normalize-space(.)='+ Workspace']
+Add Agent Button==//vaadin-button[normalize-space(.)='+ Permanent Persona']
+Workspaces Grid==//h3[normalize-space(.)='Workspaces']/following-sibling::vaadin-grid[1]
+Agents Grid==//h3[normalize-space(.)='Agent Personas']/following-sibling::vaadin-grid[1]
+Workspaces Grid First Edit==(//h3[normalize-space(.)='Workspaces']/following-sibling::vaadin-grid[1]//vaadin-button[normalize-space(.)='Edit'])[1]
+Agents Grid First Edit==(//h3[normalize-space(.)='Agent Personas']/following-sibling::vaadin-grid[1]//vaadin-button[normalize-space(.)='Edit'])[1]
+Team Quota Pill==//span[@data-testid='ephemeral-quota-pill']
+Team Spawn Button==//vaadin-button[@data-testid='spawn-specialist-btn']
+Team Proposals Section==//div[@data-testid='persona-proposals-section']
+Team Proposals Grid==//div[@data-testid='persona-proposals-section']//vaadin-grid
+Spawn Role Input==//vaadin-text-field[@data-testid='spawn-role-input']//input
+Spawn Name Input==//vaadin-text-field[@data-testid='spawn-name-input']//input
+Spawn Purpose Input==//vaadin-text-field[@data-testid='spawn-purpose-input']//input
+Spawn Submit Button==//vaadin-button[@data-testid='spawn-submit-btn']
+Proposal Review Button==//vaadin-button[@data-testid='proposal-review-btn']
+Proposal Reject Button==//vaadin-button[@data-testid='proposal-reject-btn']
+
+# Session Archive View
+Archive Summary Pill==//span[@data-testid='archive-summary-pill']
+Archive Sync Button==//vaadin-button[@data-testid='archive-sync-btn']
+Archive Agent Filter==//vaadin-combo-box[@data-testid='archive-agent-filter']
+Archive Status Filter==//vaadin-select[@data-testid='archive-status-filter']
+Archive Search Input==//vaadin-text-field[@data-testid='archive-search-input']//input
+Archive Session List==//div[@data-testid='archive-session-list']
+Archive Session Item==//div[@data-testid='archive-session-item']
+Archive Transcript Log==//div[@data-testid='archive-transcript-log']
+Archive Download Md Button==//vaadin-button[@data-testid='archive-download-md-btn']
+Archive Print Button==//vaadin-button[@data-testid='archive-print-btn']
+
+# Data Storage View
+Storage Dir Pill==//span[@data-testid='storage-dir-pill']
+Storage Refresh Button==//vaadin-button[@data-testid='storage-refresh-btn']
+Storage Metric Card==//div[contains(@class, 'dashboard-stats-grid')]//*[@data-testid='storage-metric-%s']
+Storage Buckets Grid==//vaadin-grid[@data-testid='storage-buckets-grid']
+Storage Tables Grid==//vaadin-grid[@data-testid='storage-tables-grid']
+Storage Largest Grid==//vaadin-grid[@data-testid='storage-largest-grid']
+
+# Runs View
+Runs Metric Card==//div[contains(@class, 'dashboard-stats-grid')]//*[@data-testid='runs-metric-%s']
+Runs Refresh Button==//vaadin-button[contains(normalize-space(.), 'Refresh')]
+Runs Usage Button==//vaadin-button[contains(normalize-space(.), 'Check agy /usage')]
+Runs Grid==(//vaadin-grid)[1]
+
+# Settings View
+Settings Text Field==//vaadin-text-field[.//label[contains(normalize-space(.), '%s')]]
+Settings Text Input==//vaadin-text-field[.//label[contains(normalize-space(.), '%s')]]//input
+Settings Select==//vaadin-select[.//label[contains(normalize-space(.), '%s')]]
+Settings Password Input==//vaadin-password-field//input
+Settings Save Button==//vaadin-button[normalize-space(.)='Save Settings']
+Settings Test Jira Button==//vaadin-button[normalize-space(.)='Test Jira Connection']
+Settings Jira Result==//span[contains(normalize-space(.), 'Connected to Jira') or starts-with(normalize-space(.), '✗')]
+Settings Theme Switcher==//*[@data-testid='settings-theme-switcher']
+Settings Busy Select==//*[@data-testid='settings-busy-indicator-select']
+Settings Busy Preview Button==//*[@data-testid='settings-busy-preview-btn']
+Settings Ambient Enabled==//vaadin-checkbox[@data-testid='settings-ambient-enabled']
+Settings Ambient Min Input==//vaadin-integer-field[@data-testid='settings-ambient-min-min']//input
+Settings Ambient Max Input==//vaadin-integer-field[@data-testid='settings-ambient-max-min']//input
+Settings Ambient Quiet Input==//vaadin-integer-field[@data-testid='settings-ambient-quiet-max']//input
+Settings Ambient Effort==//vaadin-select[@data-testid='settings-ambient-effort']
+Settings Ambient Concurrent Input==//vaadin-integer-field[@data-testid='settings-ambient-max-concurrent']//input
+
+# Vaadin Grid Shadow Selectors
+Grid Header Tr Css==[id='header'] tr
+Grid Th Slot Css==th slot
+Grid Body Rows Css==[id='items'] tr:not([hidden])
+Grid Td Slot Css==td slot

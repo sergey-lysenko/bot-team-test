@@ -1,0 +1,5 @@
+#!/bin/bash
+# Local runtime overrides (kept untracked; never commit secrets)
+# export DOMAIN=http://localhost:8091
+# export VIEWPORT=desktop
+# export VISUAL_GRID=true

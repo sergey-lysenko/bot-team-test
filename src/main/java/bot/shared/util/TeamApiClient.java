@@ -1,0 +1,852 @@
+package bot.shared.util;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import java.net.URI;
+import java.net.URLEncoder;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * HTTP client for Bot Team {@code /api/v1/*} endpoints, enabling backend-to-UI "Trust &amp; Verify"
+ * contract assertions and sandbox-guarded deterministic {@code BT-14} check-in verification.
+ */
+@SuppressWarnings({"ClassWithoutLogger", "MissingJavadoc", "UtilityClass", "WeakerAccess"})
+public record TeamApiClient() {
+
+    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final HttpClient HTTP = HttpClient.newBuilder()
+            .connectTimeout(Duration.ofSeconds(10))
+            .build();
+
+    public record HealthSnapshot(
+            String status,
+            String instanceName,
+            String seedProfile,
+            int port,
+            int workspaces,
+            int agents,
+            int runningAgents,
+            boolean cliInstalled,
+            String llmCmd,
+            String llmModel,
+            boolean jiraEnabled,
+            boolean jiraConfigured) {
+
+        public boolean isSandbox() {
+
+            return "dev".equalsIgnoreCase(seedProfile) || "DEV".equalsIgnoreCase(instanceName);
+        }
+    }
+
+    public record AgentSummary(String id, String role, String displayName, String cwd, boolean running) {
+    }
+
+    public record WorkspaceSummary(String id, String label, String jiraProject, List<AgentSummary> agents) {
+
+        public boolean isNoJira() {
+
+            return null == jiraProject || jiraProject.isBlank() || "NONE".equalsIgnoreCase(jiraProject.trim());
+        }
+
+        public boolean isCrossProjectJira() {
+
+            return null != jiraProject && "ALL".equalsIgnoreCase(jiraProject.trim());
+        }
+    }
+
+    public record RoomSnapshot(String room, int messageCount, int agentCount) {
+    }
+
+    public record AgentCheckinSnapshot(
+            String agentId,
+            String workspaceId,
+            String role,
+            String displayName,
+            boolean enabled,
+            int unreadCount,
+            String lastReadAt,
+            String lastCheckedAt,
+            String nextCheckAt,
+            int quietStreak,
+            String lastOutcome,
+            boolean running) {
+    }
+
+    public record CheckinOverview(
+            boolean enabled,
+            int minMinutes,
+            int maxMinutes,
+            int maxQuietMinutes,
+            String effort,
+            int maxConcurrent,
+            int activeAmbientRuns,
+            List<AgentCheckinSnapshot> agents) {
+
+        public AgentCheckinSnapshot findAgent(final String agentId) {
+
+            for (final AgentCheckinSnapshot a : agents) {
+                if (a.agentId().equalsIgnoreCase(agentId)) {
+                    return a;
+                }
+            }
+            return null;
+        }
+    }
+
+    public record TriggerSnapshot(
+            String agentId,
+            boolean dryRun,
+            int unreadCount,
+            String outcome,
+            String runId,
+            String lastReadAt,
+            String nextCheckAt,
+            String promptPreview) {
+    }
+
+    public record ApiResult(int statusCode, String body, JsonNode json) {
+
+        public boolean is2xx() {
+
+            return statusCode >= 200 && statusCode < 300;
+        }
+    }
+
+    public record StorageOverviewSnapshot(
+            String dataDir,
+            String formattedTotal,
+            String formattedAppData,
+            String formattedRuntime,
+            long totalFiles,
+            String formattedDiskUsable,
+            int bucketCount,
+            int tableCount,
+            int largestCount,
+            long totalRows,
+            List<String> bucketIds) {
+    }
+
+    public record SnapshotsListSnapshot(String snapshotDir, int count) {
+    }
+
+    public record ArchivedSessionItem(
+            String sessionId,
+            String agentId,
+            String title,
+            String status,
+            int messageCount) {
+    }
+
+    public record ArchiveListSnapshot(String archiveDir, int count, List<ArchivedSessionItem> sessions) {
+    }
+
+    public record LightsOutAgentCandidate(
+            String agentId,
+            String displayName,
+            long activeMessageCount,
+            boolean running,
+            boolean defaultSelected) {
+    }
+
+    public record LightsOutPreviewSnapshot(
+            List<LightsOutAgentCandidate> agents,
+            int dirtyRepoCount,
+            int activeSessionCount,
+            int runningCount,
+            String defaultCommitMessage) {
+    }
+
+    public record QueuedItemSnapshot(String id, int position, String kind, String prompt) {
+    }
+
+    public record QueueSnapshot(
+            String agentId,
+            boolean running,
+            boolean paused,
+            int count,
+            List<QueuedItemSnapshot> items) {
+    }
+
+    public record RoomSummarySnapshot(
+            String id,
+            String title,
+            String purpose,
+            String kind,
+            boolean general,
+            List<String> members,
+            String status,
+            int maxAutoHops,
+            int consecutiveAgentHops,
+            boolean dispatchPaused,
+            long messageCount) {
+    }
+
+    public record PersonasOverviewSnapshot(
+            int activeEphemeralCount,
+            int maxEphemeral,
+            int pendingProposalCount,
+            int agentCount,
+            int proposalCount) {
+    }
+
+    public static HealthSnapshot fetchHealth() {
+
+        final JsonNode root = getJson("/api/v1/health");
+        return new HealthSnapshot(
+                root.path("status").asText(""),
+                root.path("instanceName").asText(""),
+                root.path("seedProfile").asText(""),
+                root.path("port").asInt(-1),
+                root.path("workspaces").asInt(-1),
+                root.path("agents").asInt(-1),
+                root.path("runningAgents").asInt(-1),
+                root.path("cliInstalled").asBoolean(false),
+                root.path("llmCmd").asText(""),
+                root.path("llmModel").asText(""),
+                root.path("jiraEnabled").asBoolean(true),
+                root.path("jiraConfigured").asBoolean(false)
+        );
+    }
+
+    public static List<WorkspaceSummary> fetchWorkspaces() {
+
+        final JsonNode arr = getJson("/api/v1/workspaces");
+        final List<WorkspaceSummary> out = new ArrayList<>();
+        if (arr.isArray()) {
+            for (final JsonNode ws : arr) {
+                final List<AgentSummary> agents = new ArrayList<>();
+                final JsonNode agArr = ws.path("agents");
+                if (agArr.isArray()) {
+                    for (final JsonNode ag : agArr) {
+                        agents.add(new AgentSummary(
+                                ag.path("id").asText(""),
+                                ag.path("role").asText(""),
+                                ag.path("displayName").asText(""),
+                                ag.path("cwd").asText(""),
+                                ag.path("running").asBoolean(false)
+                        ));
+                    }
+                }
+                out.add(new WorkspaceSummary(
+                        ws.path("id").asText(""),
+                        ws.path("label").asText(""),
+                        ws.path("jiraProject").asText(""),
+                        List.copyOf(agents)
+                ));
+            }
+        }
+        return List.copyOf(out);
+    }
+
+    public static RoomSnapshot fetchRoomSnapshot(final String room) {
+
+        final String target = (null == room || room.isBlank()) ? "general" : room.trim();
+        final JsonNode root = getJson("/api/v1/room/messages?room=" + target + "&limit=1000");
+        return new RoomSnapshot(
+                root.path("room").asText(target),
+                root.path("messages").isArray() ? root.path("messages").size() : 0,
+                root.path("agents").isArray() ? root.path("agents").size() : 0
+        );
+    }
+
+    public static CheckinOverview fetchRoomCheckins() {
+
+        return parseCheckinOverview(getJson("/api/v1/room/checkins"));
+    }
+
+    public static ApiResult updateRoomCheckinsConfigRaw(final Map<String, Object> payload) {
+
+        requireSandbox("POST /api/v1/room/checkins/config");
+        return postJsonRaw("/api/v1/room/checkins/config", payload);
+    }
+
+    public static CheckinOverview updateRoomCheckinsConfig(
+            final boolean enabled,
+            final int minMinutes,
+            final int maxMinutes,
+            final int maxQuietMinutes,
+            final String effort,
+            final int maxConcurrent) {
+
+        final Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("enabled", enabled);
+        payload.put("minMinutes", minMinutes);
+        payload.put("maxMinutes", maxMinutes);
+        payload.put("maxQuietMinutes", maxQuietMinutes);
+        payload.put("effort", effort);
+        payload.put("maxConcurrent", maxConcurrent);
+        final ApiResult res = updateRoomCheckinsConfigRaw(payload);
+        if (!res.is2xx()) {
+            throw new IllegalStateException("POST /api/v1/room/checkins/config failed with HTTP "
+                    + res.statusCode() + ": " + res.body());
+        }
+        return parseCheckinOverview(res.json());
+    }
+
+    public static AgentCheckinSnapshot toggleAgentCheckin(
+            final String workspace, final String role, final boolean enabled) {
+
+        requireSandbox("POST /api/v1/room/checkins/{workspace}/{role}/toggle");
+        final String path = "/api/v1/room/checkins/" + encodeSegment(workspace) + "/" + encodeSegment(role) + "/toggle";
+        final ApiResult res = postJsonRaw(path, Map.of("enabled", enabled));
+        if (!res.is2xx()) {
+            throw new IllegalStateException("POST " + path + " failed with HTTP " + res.statusCode() + ": " + res.body());
+        }
+        return parseAgentCheckin(res.json());
+    }
+
+    public static ApiResult triggerAgentCheckinRaw(
+            final String workspace, final String role, final boolean dryRun) {
+
+        requireSandbox("POST /api/v1/room/checkins/{workspace}/{role}/trigger");
+        final String path = "/api/v1/room/checkins/" + encodeSegment(workspace) + "/" + encodeSegment(role)
+                + "/trigger?dryRun=" + dryRun;
+        return postJsonRaw(path, null);
+    }
+
+    public static TriggerSnapshot parseTriggerSnapshot(final JsonNode root) {
+
+        return new TriggerSnapshot(
+                root.path("agentId").asText(""),
+                root.path("dryRun").asBoolean(false),
+                root.path("unreadCount").asInt(-1),
+                root.path("outcome").asText(""),
+                root.path("runId").asText(""),
+                root.path("lastReadAt").asText(""),
+                root.path("nextCheckAt").asText(""),
+                root.path("promptPreview").asText("")
+        );
+    }
+
+    public static ApiResult postRoomMessageNoDispatch(final String room, final String text) {
+
+        requireSandbox("POST /api/v1/room/messages");
+        final Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("room", (null == room || room.isBlank()) ? "general" : room.trim());
+        payload.put("text", text);
+        payload.put("senderAgentId", "");
+        payload.put("sender", "QA Probe");
+        payload.put("notify", List.of());
+        payload.put("dispatch", false);
+        return postJsonRaw("/api/v1/room/messages", payload);
+    }
+
+    public static ApiResult postRoomMessageAsAgentRaw(final String room, final String senderAgentId, final String text) {
+
+        requireSandbox("POST /api/v1/room/messages (agent)");
+        final Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("room", (null == room || room.isBlank()) ? "general" : room.trim());
+        payload.put("text", text);
+        payload.put("senderAgentId", null == senderAgentId ? "" : senderAgentId);
+        payload.put("sender", "");
+        payload.put("notify", List.of());
+        payload.put("dispatch", false);
+        return postJsonRaw("/api/v1/room/messages", payload);
+    }
+
+    public static StorageOverviewSnapshot fetchStorageOverview() {
+
+        final JsonNode root = getJson("/api/v1/storage");
+        long totalRows = 0L;
+        final JsonNode tables = root.path("tableCounts");
+        if (tables.isArray()) {
+            for (final JsonNode t : tables) {
+                totalRows += t.path("rows").asLong(0L);
+            }
+        }
+        final List<String> bucketIds = new ArrayList<>();
+        final JsonNode buckets = root.path("buckets");
+        if (buckets.isArray()) {
+            for (final JsonNode b : buckets) {
+                bucketIds.add(b.path("id").asText(""));
+            }
+        }
+        return new StorageOverviewSnapshot(
+                root.path("dataDir").asText(""),
+                root.path("formattedTotal").asText(""),
+                root.path("formattedAppData").asText(""),
+                root.path("formattedRuntime").asText(""),
+                root.path("totalFiles").asLong(0L),
+                root.path("formattedDiskUsable").asText(""),
+                bucketIds.size(),
+                tables.isArray() ? tables.size() : 0,
+                root.path("largestFiles").isArray() ? root.path("largestFiles").size() : 0,
+                totalRows,
+                List.copyOf(bucketIds)
+        );
+    }
+
+    public static SnapshotsListSnapshot fetchSnapshots() {
+
+        final JsonNode root = getJson("/api/v1/snapshots");
+        return new SnapshotsListSnapshot(
+                root.path("snapshotDir").asText(""),
+                root.path("count").asInt(0)
+        );
+    }
+
+    public static ApiResult fetchSnapshotMarkdownRaw(final String name) {
+
+        return getRaw("/api/v1/snapshots/" + encodeSegment(name) + "/markdown");
+    }
+
+    public static ApiResult fetchPrintSnapshotRaw(final String name) {
+
+        return getRaw("/api/print/snapshot/" + encodeSegment(name));
+    }
+
+    public static ArchiveListSnapshot fetchArchivedSessions(final String agentId, final String status, final String q) {
+
+        final StringBuilder qs = new StringBuilder("/api/v1/archives/sessions?");
+        qs.append("agentId=").append(encodeQuery(agentId));
+        qs.append("&status=").append(encodeQuery(null == status || status.isBlank() ? "ALL" : status));
+        qs.append("&q=").append(encodeQuery(q));
+        final JsonNode root = getJson(qs.toString());
+        final List<ArchivedSessionItem> items = new ArrayList<>();
+        final JsonNode arr = root.path("sessions");
+        if (arr.isArray()) {
+            for (final JsonNode n : arr) {
+                items.add(new ArchivedSessionItem(
+                        n.path("sessionId").asText(""),
+                        n.path("agentId").asText(""),
+                        n.path("title").asText(""),
+                        n.path("status").asText(""),
+                        n.path("messageCount").asInt(0)
+                ));
+            }
+        }
+        return new ArchiveListSnapshot(
+                root.path("archiveDir").asText(""),
+                root.path("count").asInt(items.size()),
+                List.copyOf(items)
+        );
+    }
+
+    public static ApiResult fetchArchivedSessionMarkdownRaw(final String sessionId) {
+
+        return getRaw("/api/v1/archives/sessions/" + encodeSegment(sessionId) + "/markdown");
+    }
+
+    public static LightsOutPreviewSnapshot fetchLightsOutPreview() {
+
+        final JsonNode preview = getJson("/api/v1/fleet/lights-out").path("preview");
+        final List<LightsOutAgentCandidate> agents = new ArrayList<>();
+        final JsonNode arr = preview.path("agents");
+        if (arr.isArray()) {
+            for (final JsonNode a : arr) {
+                agents.add(new LightsOutAgentCandidate(
+                        a.path("agentId").asText(""),
+                        a.path("displayName").asText(""),
+                        a.path("activeMessageCount").asLong(0L),
+                        a.path("running").asBoolean(false),
+                        a.path("defaultSelected").asBoolean(false)
+                ));
+            }
+        }
+        return new LightsOutPreviewSnapshot(
+                List.copyOf(agents),
+                preview.path("dirtyRepoCount").asInt(0),
+                preview.path("activeSessionCount").asInt(0),
+                preview.path("runningCount").asInt(0),
+                preview.path("defaultCommitMessage").asText("")
+        );
+    }
+
+    public static QueueSnapshot fetchAgentQueue(final String workspace, final String role) {
+
+        final String path = "/api/v1/agents/" + encodeSegment(workspace) + "/" + encodeSegment(role) + "/queue";
+        return parseQueueSnapshot(getJson(path));
+    }
+
+    public static ApiResult enqueueAgentMessageRaw(
+            final String workspace, final String role, final String prompt, final String kind) {
+
+        requireSandbox("POST /api/v1/agents/{ws}/{role}/queue");
+        final String path = "/api/v1/agents/" + encodeSegment(workspace) + "/" + encodeSegment(role) + "/queue";
+        final Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("prompt", prompt);
+        payload.put("kind", null == kind || kind.isBlank() ? "PROMPT" : kind);
+        return postJsonRaw(path, payload);
+    }
+
+    public static QueueSnapshot pauseAgentQueue(final String workspace, final String role, final boolean paused) {
+
+        requireSandbox("POST /api/v1/agents/{ws}/{role}/queue/pause");
+        final String path = "/api/v1/agents/" + encodeSegment(workspace) + "/" + encodeSegment(role) + "/queue/pause";
+        final ApiResult res = postJsonRaw(path, Map.of("paused", paused));
+        if (!res.is2xx()) {
+            throw new IllegalStateException("POST " + path + " failed with HTTP " + res.statusCode() + ": " + res.body());
+        }
+        return parseQueueSnapshot(res.json());
+    }
+
+    public static QueueSnapshot clearAgentQueue(final String workspace, final String role) {
+
+        requireSandbox("DELETE /api/v1/agents/{ws}/{role}/queue");
+        final String path = "/api/v1/agents/" + encodeSegment(workspace) + "/" + encodeSegment(role) + "/queue";
+        final ApiResult res = deleteRaw(path);
+        if (!res.is2xx()) {
+            throw new IllegalStateException("DELETE " + path + " failed with HTTP " + res.statusCode() + ": " + res.body());
+        }
+        return parseQueueSnapshot(res.json());
+    }
+
+    public static List<RoomSummarySnapshot> fetchRooms(final String viewer, final boolean includeArchived) {
+
+        final String path = "/api/v1/rooms?viewer=" + encodeQuery(viewer) + "&includeArchived=" + includeArchived;
+        final JsonNode arr = getJson(path).path("rooms");
+        final List<RoomSummarySnapshot> out = new ArrayList<>();
+        if (arr.isArray()) {
+            for (final JsonNode r : arr) {
+                out.add(parseRoomSummary(r));
+            }
+        }
+        return List.copyOf(out);
+    }
+
+    public static ApiResult fetchRoomMessagesRaw(final String room, final String viewer) {
+
+        final String path = "/api/v1/room/messages?room=" + encodeQuery(room)
+                + "&limit=50&viewer=" + encodeQuery(viewer);
+        return getRaw(path);
+    }
+
+    public static ApiResult createOrFindRoomRaw(
+            final String slug,
+            final String title,
+            final String purpose,
+            final List<String> members,
+            final String createdBy,
+            final Integer maxAutoHops) {
+
+        requireSandbox("POST /api/v1/rooms");
+        final Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("slug", null == slug ? "" : slug);
+        payload.put("title", null == title ? "" : title);
+        payload.put("purpose", null == purpose ? "" : purpose);
+        payload.put("members", members);
+        payload.put("createdBy", null == createdBy ? "user" : createdBy);
+        if (null != maxAutoHops) {
+            payload.put("maxAutoHops", maxAutoHops);
+        }
+        return postJsonRaw("/api/v1/rooms", payload);
+    }
+
+    public static RoomSummarySnapshot updateRoomConfig(
+            final String roomId, final String actor, final String title, final String purpose, final Integer maxAutoHops) {
+
+        requireSandbox("POST /api/v1/rooms/{id}/config");
+        final Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("actor", null == actor ? "" : actor);
+        if (null != title) payload.put("title", title);
+        if (null != purpose) payload.put("purpose", purpose);
+        if (null != maxAutoHops) payload.put("maxAutoHops", maxAutoHops);
+        final String path = "/api/v1/rooms/" + encodeSegment(roomId) + "/config";
+        final ApiResult res = postJsonRaw(path, payload);
+        if (!res.is2xx()) {
+            throw new IllegalStateException("POST " + path + " failed with HTTP " + res.statusCode() + ": " + res.body());
+        }
+        return parseRoomSummary(res.json());
+    }
+
+    public static ApiResult archiveRoomRaw(final String roomId, final String actor, final String summaryToGeneral) {
+
+        requireSandbox("POST /api/v1/rooms/{id}/archive");
+        final Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("actor", null == actor ? "" : actor);
+        payload.put("summaryToGeneral", null == summaryToGeneral ? "" : summaryToGeneral);
+        return postJsonRaw("/api/v1/rooms/" + encodeSegment(roomId) + "/archive", payload);
+    }
+
+    public static PersonasOverviewSnapshot fetchPersonasOverview() {
+
+        final JsonNode root = getJson("/api/v1/personas");
+        return new PersonasOverviewSnapshot(
+                root.path("activeEphemeralCount").asInt(0),
+                root.path("maxEphemeral").asInt(0),
+                root.path("pendingProposalCount").asInt(0),
+                root.path("agents").isArray() ? root.path("agents").size() : 0,
+                root.path("proposals").isArray() ? root.path("proposals").size() : 0
+        );
+    }
+
+    public static ApiResult proposePermanentPersonaRaw(
+            final String workspaceId,
+            final boolean createWorkspace,
+            final String workspaceLabel,
+            final String role,
+            final String personaName,
+            final String purpose,
+            final String proposedBy) {
+
+        requireSandbox("POST /api/v1/personas/proposals");
+        final Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("workspaceId", workspaceId);
+        payload.put("createWorkspace", createWorkspace);
+        payload.put("workspaceLabel", null == workspaceLabel ? "" : workspaceLabel);
+        payload.put("workspaceJiraProject", "NONE");
+        payload.put("role", role);
+        payload.put("personaName", personaName);
+        payload.put("purpose", purpose);
+        payload.put("proposedBy", proposedBy);
+        return postJsonRaw("/api/v1/personas/proposals", payload);
+    }
+
+    public static ApiResult rejectPersonaProposalRaw(final String proposalId, final String decisionNote) {
+
+        requireSandbox("POST /api/v1/personas/proposals/{id}/reject");
+        final String path = "/api/v1/personas/proposals/" + encodeSegment(proposalId) + "/reject";
+        return postJsonRaw(path, Map.of("decisionNote", null == decisionNote ? "" : decisionNote));
+    }
+
+    public static ApiResult spawnEphemeralPersonaRaw(
+            final String workspaceId,
+            final String role,
+            final String personaName,
+            final String purpose,
+            final String execModeOverride,
+            final String createdBy) {
+
+        requireSandbox("POST /api/v1/personas/spawn");
+        final Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("workspaceId", workspaceId);
+        payload.put("role", role);
+        payload.put("personaName", personaName);
+        payload.put("purpose", purpose);
+        payload.put("execModeOverride", null == execModeOverride ? "plan" : execModeOverride);
+        payload.put("createdBy", null == createdBy ? "user" : createdBy);
+        return postJsonRaw("/api/v1/personas/spawn", payload);
+    }
+
+    public static ApiResult retirePersonaRaw(
+            final String workspaceId, final String role, final String actor, final String reason) {
+
+        requireSandbox("POST /api/v1/personas/{ws}/{role}/retire");
+        final String path = "/api/v1/personas/" + encodeSegment(workspaceId) + "/" + encodeSegment(role) + "/retire";
+        final Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("actor", null == actor ? "user" : actor);
+        payload.put("reason", null == reason ? "" : reason);
+        return postJsonRaw(path, payload);
+    }
+
+    public static QueueSnapshot parseQueueSnapshot(final JsonNode root) {
+
+        final List<QueuedItemSnapshot> items = new ArrayList<>();
+        final JsonNode arr = root.path("items");
+        if (arr.isArray()) {
+            for (final JsonNode n : arr) {
+                items.add(new QueuedItemSnapshot(
+                        n.path("id").asText(""),
+                        n.path("position").asInt(0),
+                        n.path("kind").asText(""),
+                        n.path("prompt").asText("")
+                ));
+            }
+        }
+        return new QueueSnapshot(
+                root.path("agentId").asText(""),
+                root.path("running").asBoolean(false),
+                root.path("paused").asBoolean(false),
+                root.path("count").asInt(items.size()),
+                List.copyOf(items)
+        );
+    }
+
+    public static RoomSummarySnapshot parseRoomSummary(final JsonNode r) {
+
+        final List<String> members = new ArrayList<>();
+        final JsonNode arr = r.path("members");
+        if (arr.isArray()) {
+            for (final JsonNode m : arr) {
+                members.add(m.asText(""));
+            }
+        }
+        return new RoomSummarySnapshot(
+                r.path("id").asText(""),
+                r.path("title").asText(""),
+                r.path("purpose").asText(""),
+                r.path("kind").asText(""),
+                r.path("general").asBoolean(false),
+                List.copyOf(members),
+                r.path("status").asText(""),
+                r.path("maxAutoHops").asInt(0),
+                r.path("consecutiveAgentHops").asInt(0),
+                r.path("dispatchPaused").asBoolean(false),
+                r.path("messageCount").asLong(0L)
+        );
+    }
+
+    private static void requireSandbox(final String operation) {
+
+        final HealthSnapshot health = fetchHealth();
+        if (!health.isSandbox()) {
+            throw new IllegalStateException("Safety guard blocked mutating call (" + operation
+                    + ") against non-sandbox instance (instanceName='" + health.instanceName()
+                    + "', seedProfile='" + health.seedProfile() + "')");
+        }
+    }
+
+    private static CheckinOverview parseCheckinOverview(final JsonNode root) {
+
+        final List<AgentCheckinSnapshot> agents = new ArrayList<>();
+        final JsonNode arr = root.path("agents");
+        if (arr.isArray()) {
+            for (final JsonNode node : arr) {
+                agents.add(parseAgentCheckin(node));
+            }
+        }
+        return new CheckinOverview(
+                root.path("enabled").asBoolean(false),
+                root.path("minMinutes").asInt(-1),
+                root.path("maxMinutes").asInt(-1),
+                root.path("maxQuietMinutes").asInt(-1),
+                root.path("effort").asText(""),
+                root.path("maxConcurrent").asInt(-1),
+                root.path("activeAmbientRuns").asInt(-1),
+                List.copyOf(agents)
+        );
+    }
+
+    private static AgentCheckinSnapshot parseAgentCheckin(final JsonNode node) {
+
+        return new AgentCheckinSnapshot(
+                node.path("agentId").asText(""),
+                node.path("workspaceId").asText(""),
+                node.path("role").asText(""),
+                node.path("displayName").asText(""),
+                node.path("enabled").asBoolean(false),
+                node.path("unreadCount").asInt(-1),
+                node.path("lastReadAt").asText(""),
+                node.path("lastCheckedAt").asText(""),
+                node.path("nextCheckAt").asText(""),
+                node.path("quietStreak").asInt(-1),
+                node.path("lastOutcome").asText(""),
+                node.path("running").asBoolean(false)
+        );
+    }
+
+    private static String encodeSegment(final String value) {
+
+        return URLEncoder.encode(value == null ? "" : value.trim(), StandardCharsets.UTF_8).replace("+", "%20");
+    }
+
+    private static String encodeQuery(final String value) {
+
+        return URLEncoder.encode(value == null ? "" : value.trim(), StandardCharsets.UTF_8);
+    }
+
+    private static ApiResult getRaw(final String path) {
+
+        final String url = UiHelper.baseUrl() + path;
+        try {
+            final HttpRequest req = HttpRequest.newBuilder()
+                    .uri(URI.create(url))
+                    .timeout(Duration.ofSeconds(15))
+                    .header("Accept", "application/json, text/markdown, */*")
+                    .GET()
+                    .build();
+            final HttpResponse<String> resp = HTTP.send(req, HttpResponse.BodyHandlers.ofString());
+            return toApiResult(resp);
+        } catch (final RuntimeException ex) {
+            throw ex;
+        } catch (final Exception ex) {
+            throw new IllegalStateException("Failed to GET Bot Team API " + url + ": " + ex.getMessage(), ex);
+        }
+    }
+
+    private static ApiResult deleteRaw(final String path) {
+
+        final String url = UiHelper.baseUrl() + path;
+        try {
+            final HttpRequest req = HttpRequest.newBuilder()
+                    .uri(URI.create(url))
+                    .timeout(Duration.ofSeconds(15))
+                    .header("Accept", "application/json")
+                    .DELETE()
+                    .build();
+            final HttpResponse<String> resp = HTTP.send(req, HttpResponse.BodyHandlers.ofString());
+            return toApiResult(resp);
+        } catch (final RuntimeException ex) {
+            throw ex;
+        } catch (final Exception ex) {
+            throw new IllegalStateException("Failed to DELETE Bot Team API " + url + ": " + ex.getMessage(), ex);
+        }
+    }
+
+    private static ApiResult toApiResult(final HttpResponse<String> resp) {
+
+        final String body = null == resp.body() ? "" : resp.body();
+        JsonNode json = MAPPER.createObjectNode();
+        if (!body.isBlank()) {
+            try {
+                json = MAPPER.readTree(body);
+            } catch (final Exception ignored) {
+                // Non-JSON body (e.g. text/markdown or error text)
+            }
+        }
+        return new ApiResult(resp.statusCode(), body, json);
+    }
+
+    private static JsonNode getJson(final String path) {
+
+        final String url = UiHelper.baseUrl() + path;
+        try {
+            final HttpRequest req = HttpRequest.newBuilder()
+                    .uri(URI.create(url))
+                    .timeout(Duration.ofSeconds(15))
+                    .header("Accept", "application/json")
+                    .GET()
+                    .build();
+            final HttpResponse<String> resp = HTTP.send(req, HttpResponse.BodyHandlers.ofString());
+            if (resp.statusCode() < 200 || resp.statusCode() >= 300) {
+                throw new IllegalStateException("Bot Team API HTTP " + resp.statusCode() + " for " + url);
+            }
+            return MAPPER.readTree(resp.body());
+        } catch (final RuntimeException ex) {
+            throw ex;
+        } catch (final Exception ex) {
+            throw new IllegalStateException("Failed to call Bot Team API " + url + ": " + ex.getMessage(), ex);
+        }
+    }
+
+    private static ApiResult postJsonRaw(final String path, final Object payload) {
+
+        final String url = UiHelper.baseUrl() + path;
+        try {
+            final HttpRequest.Builder rb = HttpRequest.newBuilder()
+                    .uri(URI.create(url))
+                    .timeout(Duration.ofSeconds(15))
+                    .header("Accept", "application/json");
+            if (null != payload) {
+                rb.header("Content-Type", "application/json");
+                rb.POST(HttpRequest.BodyPublishers.ofString(MAPPER.writeValueAsString(payload)));
+            } else {
+                rb.POST(HttpRequest.BodyPublishers.noBody());
+            }
+            final HttpResponse<String> resp = HTTP.send(rb.build(), HttpResponse.BodyHandlers.ofString());
+            final String body = null == resp.body() ? "" : resp.body();
+            JsonNode json = MAPPER.createObjectNode();
+            if (!body.isBlank()) {
+                try {
+                    json = MAPPER.readTree(body);
+                } catch (final Exception ignored) {
+                    // Non-JSON error body
+                }
+            }
+            return new ApiResult(resp.statusCode(), body, json);
+        } catch (final RuntimeException ex) {
+            throw ex;
+        } catch (final Exception ex) {
+            throw new IllegalStateException("Failed to POST Bot Team API " + url + ": " + ex.getMessage(), ex);
+        }
+    }
+}

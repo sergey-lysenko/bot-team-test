@@ -1,0 +1,41 @@
+# ==============================================================================
+# Dashboard & Display UI Settings
+# ==============================================================================
+
+# Screen index on which to open the dashboard. Default: 0
+# .screen.to.spawn.dashboard=0
+
+# ==============================================================================
+# Mobile Device Resolution & Identifier Settings
+# ==============================================================================
+
+# Native screen width in pixels used for coordinate-based mobile interactions. Default: 1080
+# .mobi.native.x.resolution=1080
+
+# ------------------------------------------------------------------------------
+# Native screen height in pixels used for coordinate-based mobile interactions. Default: 2280
+# .mobi.native.y.resolution=2280
+
+# ------------------------------------------------------------------------------
+# Device identifier (UDID) used to select a specific mobile device. Default:
+# .mobi.ud.id=
+
+# ==============================================================================
+# Responsive Viewport Settings
+# ==============================================================================
+
+# Viewport selection mode: desktop, narrow (or mobile), random, or explicit WxH (e.g. 430x932).
+# Can also be overridden per launch via -Dviewport=... or VIEWPORT=... env var. Default: desktop
+.viewport.mode=desktop
+
+# ------------------------------------------------------------------------------
+# Probability [0.0..1.0] of starting in a narrow (mobile-like) viewport when .viewport.mode=random. Default: 0.35
+.viewport.narrow.probability=0.35
+
+# ------------------------------------------------------------------------------
+# Comma-separated WxH presets randomly sampled for narrow/mobile-like test sessions. Default: 390x844,430x932,768x1024
+.viewport.narrow.presets=390x844,430x932,768x1024
+
+# ------------------------------------------------------------------------------
+# Default desktop viewport dimensions (WxH). Default: 1920x1080
+.viewport.desktop.size=1920x1080

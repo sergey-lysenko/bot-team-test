@@ -1,0 +1,2 @@
+# Included suite
+.include=e2e.suite

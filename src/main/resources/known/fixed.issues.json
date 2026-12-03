@@ -1,0 +1,54 @@
+{
+  "$schema": "./issues.schema.json",
+  "issues": [
+    {
+      "scenario": "meetingRoom.MessageFeed",
+      "title": "BT-10",
+      "description": "Meeting Room message headers and Wake tooltips join multiple recipients with bare ',' instead of ', ' (fixed in MeetingRoomView.java)",
+      "link": "https://bot-framework.atlassian.net/browse/BT-10",
+      "pattern": "Comma-separated list missing space after comma in Meeting Room feed"
+    },
+    {
+      "scenario": "teamAdmin.AgentDialog",
+      "title": "BT-10",
+      "description": "Team Admin Edit Agent 'Include Dirs (comma-separated)' field renders paths joined with bare ',' instead of ', ' (fixed in bot-team 154e7e5)",
+      "link": "https://bot-framework.atlassian.net/browse/BT-10",
+      "pattern": "Comma-separated list missing space after comma in Team Admin Agent dialog"
+    },
+    {
+      "scenario": "workspace.NavbarHealth",
+      "title": "BT-11",
+      "description": "Navbar brand glyph renders as ISO-8859-1 mojibake ('â ¡ Bot Team') due to raw UTF-8 emoji in application.properties (fixed in bot-team 9d57d5f)",
+      "link": "https://bot-framework.atlassian.net/browse/BT-11",
+      "pattern": "Navbar brand contains UTF-8/ISO-8859-1 mojibake"
+    },
+    {
+      "scenario": "teamAdmin.WorkspaceDialog",
+      "title": "BT-18",
+      "description": "TeamAdminView (/team) clips Workspaces grid off-screen and under its own sticky header when Permanent Persona Proposals section is visible (fixed in bot-team 154e7e5)",
+      "link": "https://bot-framework.atlassian.net/browse/BT-18",
+      "pattern": "is not clickable at point"
+    },
+    {
+      "scenario": "workspace.AgentPanels",
+      "title": "BT-12",
+      "description": "Narrow/mobile viewports crush WorkspaceView AgentPanel columns to 7px strips, stretching composer textarea over chat messages (fixed in bot-team 523b349)",
+      "link": "https://bot-framework.atlassian.net/browse/BT-12",
+      "pattern": "element click intercepted: Element <textarea"
+    },
+    {
+      "scenario": "workspace.NavbarHealth",
+      "title": "BT-12",
+      "description": "Narrow/mobile viewports clip MainLayout navbar controls past the right viewport edge (fixed in bot-team 523b349)",
+      "link": "https://bot-framework.atlassian.net/browse/BT-12",
+      "pattern": "move target out of bounds"
+    },
+    {
+      "scenario": "teamAdmin.DynamicPersonas",
+      "title": "BT-19",
+      "description": "TeamAdminView (/team) Permanent Persona Proposals grid clips Actions column ('Review & Approve' / 'Reject') to 76px when a pending proposal arrives via @Push (fixed in bot-team e1829cc)",
+      "link": "https://bot-framework.atlassian.net/browse/BT-19",
+      "pattern": "Proposal review/reject action buttons to become visible in grid"
+    }
+  ]
+}

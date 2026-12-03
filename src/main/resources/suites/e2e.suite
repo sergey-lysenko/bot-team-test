@@ -1,0 +1,23 @@
+# End-to-End Autonomous Crawler Suite for Bot Team
+.include=parts/Single-Test
+
+Workspace=1
+MeetingRoom=1
+TeamAdmin=1
+Archive=1
+Runs=1
+Storage=1
+Settings=1
+
+# Activate EXHAUSTIVE mode to exhaustively traverse the entire UI state tree
+.test.exhaustive=true
+.test.exhaustive.passes=1
+.test.headless=true
+
+# Propagate weights upstream and downstream across tree nodes
+.tree.include.downstream=true
+.tree.include.upstream=true
+
+# Ensure we traverse seamlessly across prefab extensions without arbitrary cut-offs
+.tree.traverse.extensions=true
+.tree.hide.off.branches=false
