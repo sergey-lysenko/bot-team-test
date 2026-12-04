@@ -233,15 +233,12 @@ public record UiHelper() {
             return;
         }
 
-        ensureDrawerOpen(scenario);
         final String linkLocator = (view == View.WORKSPACE)
                 ? DRAWER_WORKSPACE_LINK
                 : descriptor(DRAWER_NAV_BY_HREF, view.navHref());
-        waitUntil(scenario, "Drawer link for " + view.displayName() + " to become visible",
-                () -> isDisplayedFast(linkLocator));
-        clickVisible(scenario, linkLocator);
-
-        waitUntil(scenario, "Route and marker for " + view.displayName(),
+        clickDrawerAndWait(scenario, linkLocator,
+                "Drawer link for " + view.displayName() + " to become visible",
+                "Route and marker for " + view.displayName(),
                 () -> view.matchesUrl(currentUrl()) && isPresentFast(markerLoc));
         if (ViewportHelper.isNarrow()) {
             waitUntil(scenario, SHORT_TIMEOUT, "Overlay drawer to auto-close after navigation",
@@ -255,20 +252,52 @@ public record UiHelper() {
 
         ensureAppOpen(scenario);
         dismissOverlays(scenario);
+        if (null != workspaceId
+                && workspaceId.equals(TeamDataValidator.extractWorkspaceIdFromUrl(currentUrl()))
+                && isDisplayedFast(JIRA_COLUMN_TITLE)) {
+            closeOverlayDrawerIfOpen(scenario);
+            waitForIdle(scenario);
+            return;
+        }
         final String href = "workspace/" + workspaceId;
         final String linkLoc = descriptor(DRAWER_NAV_BY_HREF, href);
-        ensureDrawerOpen(scenario);
-        waitUntil(scenario, "Drawer link for workspace '" + workspaceId + "'",
-                () -> isDisplayedFast(linkLoc));
-        clickVisible(scenario, linkLoc);
-        waitUntil(scenario, "Workspace '" + workspaceId + "' to load",
-                () -> currentUrl().contains("/workspace/" + workspaceId) && isDisplayedFast(JIRA_COLUMN_TITLE));
+        clickDrawerAndWait(scenario, linkLoc,
+                "Drawer link for workspace '" + workspaceId + "'",
+                "Workspace '" + workspaceId + "' to load",
+                () -> null != workspaceId
+                        && workspaceId.equals(TeamDataValidator.extractWorkspaceIdFromUrl(currentUrl()))
+                        && isDisplayedFast(JIRA_COLUMN_TITLE));
         if (ViewportHelper.isNarrow()) {
             waitUntil(scenario, SHORT_TIMEOUT, "Overlay drawer to auto-close after workspace navigation",
                     () -> !isOverlayDrawerOpen());
         }
         closeOverlayDrawerIfOpen(scenario);
         waitForIdle(scenario);
+    }
+
+    private static void clickDrawerAndWait(
+            final Core scenario,
+            final String linkLocator,
+            final String linkReadyDescription,
+            final String arrivedDescription,
+            final BooleanSupplier arrived) {
+
+        for (int attempt = 0; attempt < 2; attempt++) {
+            waitForIdle(scenario);
+            ensureDrawerOpen(scenario);
+            waitUntil(scenario, linkReadyDescription, () -> isDisplayedFast(linkLocator));
+            clickVisible(scenario, linkLocator);
+            try {
+                waitUntil(scenario, attempt == 0 ? SHORT_TIMEOUT : WAIT_TIMEOUT, arrivedDescription, arrived);
+                return;
+            } catch (final TimeoutException e) {
+                if (attempt == 1) {
+                    throw e;
+                }
+                // Guard against @Push MainLayout.rebuildDrawerNav() detaching the anchor mid-click
+                waitForIdle(scenario);
+            }
+        }
     }
 
     public static void scrollIntoView(final WebElement element) {

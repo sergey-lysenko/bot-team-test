@@ -130,6 +130,13 @@ public class VerifyStorage extends Leaf {
                 "Storage buckets grid row count disagrees with GET /api/v1/storage");
         assertTrue(api.bucketIds().contains("h2-db"), "GET /api/v1/storage missing expected 'h2-db' bucket");
         assertTrue(api.bucketIds().contains("snapshots"), "GET /api/v1/storage missing expected 'snapshots' bucket");
+        assertTrue(api.bucketIds().contains("runtime-jars"), "GET /api/v1/storage missing expected 'runtime-jars' bucket");
+        for (final Map<String, String> row : largestGrid.rows()) {
+            final String path = row.getOrDefault("Path (relative to data dir)", "").toLowerCase();
+            assertTrue(!path.contains(".credentials/") && !path.endsWith("/.env") && !path.equals(".env")
+                            && !path.contains(".env.") && !path.contains("runtime-bot-team-"),
+                    "Sensitive or runtime artifact leaked into Largest Files grid: " + path);
+        }
         assertEquals(api.tableCount(), tablesGrid.rows().size(),
                 "H2 tables grid row count disagrees with GET /api/v1/storage");
         assertTrue(largestGrid.rows().size() <= api.largestCount()
