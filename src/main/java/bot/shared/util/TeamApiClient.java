@@ -135,6 +135,18 @@ public record TeamApiClient() {
             List<String> bucketIds) {
     }
 
+    public record ConfigStatusSnapshot(
+            String configDir,
+            String teamYamlPath,
+            boolean teamYamlExists,
+            boolean writeBackActive,
+            String promptsDir,
+            String themesDir,
+            String reposBaseDir,
+            int workspaceCount,
+            int permanentAgentCount) {
+    }
+
     public record SnapshotsListSnapshot(String snapshotDir, int count) {
     }
 
@@ -392,6 +404,38 @@ public record TeamApiClient() {
                 root.path("snapshotDir").asText(""),
                 root.path("count").asInt(0)
         );
+    }
+
+    public static ConfigStatusSnapshot fetchConfigStatus() {
+
+        final JsonNode root = getJson("/api/v1/config/status");
+        return new ConfigStatusSnapshot(
+                root.path("configDir").asText(""),
+                root.path("teamYamlPath").asText(""),
+                root.path("teamYamlExists").asBoolean(false),
+                root.path("writeBackActive").asBoolean(false),
+                root.path("promptsDir").asText(""),
+                root.path("themesDir").asText(""),
+                root.path("reposBaseDir").asText(""),
+                root.path("workspaceCount").asInt(0),
+                root.path("permanentAgentCount").asInt(0)
+        );
+    }
+
+    public static ApiResult fetchConfigYamlRaw() {
+
+        return getRaw("/api/v1/config/yaml");
+    }
+
+    public static ApiResult exportConfigRaw(final String targetDir, final boolean copyPrompts) {
+
+        requireSandbox("exportConfig");
+        final Map<String, Object> payload = new LinkedHashMap<>();
+        if (null != targetDir) {
+            payload.put("targetDir", targetDir);
+        }
+        payload.put("copyPrompts", copyPrompts);
+        return postJsonRaw("/api/v1/config/export", payload);
     }
 
     public static ApiResult fetchSnapshotMarkdownRaw(final String name) {

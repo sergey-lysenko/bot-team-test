@@ -162,6 +162,12 @@ public record Locators() {
     public static final String SPAWN_SUBMIT_BUTTON = "Spawn Submit Button";
     public static final String PROPOSAL_REVIEW_BUTTON = "Proposal Review Button";
     public static final String PROPOSAL_REJECT_BUTTON = "Proposal Reject Button";
+    public static final String TEAM_EXPORT_CONFIG_BUTTON = "Team Export Config Button";
+    public static final String EXPORT_CONFIG_TARGET_INPUT = "Export Config Target Input";
+    public static final String EXPORT_CONFIG_COPY_PROMPTS = "Export Config Copy Prompts";
+    public static final String EXPORT_CONFIG_SUBMIT_BUTTON = "Export Config Submit Button";
+    public static final String SYNC_CONFIG_BUTTON = "Sync Config Button";
+    public static final String EXPORT_CONFIG_YAML_PREVIEW = "Export Config Yaml Preview";
 
     // Session Archive View
     public static final String ARCHIVE_SUMMARY_PILL = "Archive Summary Pill";

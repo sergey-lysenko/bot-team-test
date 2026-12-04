@@ -156,6 +156,12 @@ Spawn Purpose Input==//vaadin-text-field[@data-testid='spawn-purpose-input']//in
 Spawn Submit Button==//vaadin-button[@data-testid='spawn-submit-btn']
 Proposal Review Button==//vaadin-button[@data-testid='proposal-review-btn']
 Proposal Reject Button==//vaadin-button[@data-testid='proposal-reject-btn']
+Team Export Config Button==//vaadin-button[@data-testid='export-config-btn']
+Export Config Target Input==//vaadin-text-field[@data-testid='export-config-target']//input
+Export Config Copy Prompts==//vaadin-checkbox[@data-testid='export-config-copy-prompts']
+Export Config Submit Button==//vaadin-button[@data-testid='export-config-submit-btn']
+Sync Config Button==//vaadin-button[@data-testid='sync-config-btn']
+Export Config Yaml Preview==//vaadin-dialog-overlay[@opened]//vaadin-text-area//textarea
 
 # Session Archive View
 Archive Summary Pill==//span[@data-testid='archive-summary-pill']

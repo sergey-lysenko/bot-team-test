@@ -160,7 +160,13 @@ public class DynamicPersonas extends Leaf {
                     && UiHelper.isDisplayedFast(PROPOSAL_REJECT_BUTTON);
 
             UiHelper.ensureDrawerOpen(this);
-            navBadgeVisible = UiHelper.isDisplayedFast(NAV_PENDING_PROPOSALS_BADGE);
+            try {
+                UiHelper.waitUntil(this, Duration.ofSeconds(5), "Drawer nav-pending-proposals-badge to become visible",
+                        () -> UiHelper.isDisplayedFast(NAV_PENDING_PROPOSALS_BADGE));
+                navBadgeVisible = true;
+            } catch (final org.openqa.selenium.TimeoutException ignored) {
+                navBadgeVisible = false;
+            }
             UiHelper.closeOverlayDrawerIfOpen(this);
 
             final TeamApiClient.ApiResult rejRes = TeamApiClient.rejectPersonaProposalRaw(
