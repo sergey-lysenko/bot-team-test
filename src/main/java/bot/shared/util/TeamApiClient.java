@@ -135,6 +135,39 @@ public record TeamApiClient() {
             List<String> bucketIds) {
     }
 
+    public record BackupRecordSnapshot(
+            String id,
+            String fileName,
+            String provider,
+            long sizeBytes,
+            int fileCount,
+            boolean includeRuns) {
+    }
+
+    public record BackupStatusSnapshot(
+            String provider,
+            String resolvedLocalDir,
+            boolean includeRuns,
+            int keepCount,
+            boolean scheduleEnabled,
+            String scheduleCron,
+            boolean onLightsOut,
+            String driveFolderName,
+            boolean sandboxProfile,
+            boolean googleCredentialsPresent,
+            boolean googleConnected,
+            boolean activeProviderConfigured,
+            String activeProviderStatusMessage,
+            String lastOpKind,
+            String lastOpPhase,
+            boolean lastOpInProgress,
+            boolean lastOpSuccess,
+            String lastOpBackupId,
+            String lastOpMessage,
+            String lastOpSafetyBackupPath,
+            List<BackupRecordSnapshot> backups) {
+    }
+
     public record ConfigStatusSnapshot(
             String configDir,
             String teamYamlPath,
@@ -727,6 +760,74 @@ public record TeamApiClient() {
                 r.path("dispatchPaused").asBoolean(false),
                 r.path("messageCount").asLong(0L)
         );
+    }
+
+    public static BackupStatusSnapshot fetchBackupStatus() {
+
+        final JsonNode root = getJson("/api/v1/backup/status");
+        final JsonNode cfg = root.path("config");
+        final JsonNode ga = root.path("googleAuth");
+        final JsonNode op = root.path("lastOperation");
+        final List<BackupRecordSnapshot> backups = new ArrayList<>();
+        final JsonNode arr = root.path("backups");
+        if (arr.isArray()) {
+            for (final JsonNode b : arr) {
+                backups.add(new BackupRecordSnapshot(
+                        b.path("id").asText(""),
+                        b.path("fileName").asText(""),
+                        b.path("provider").asText(""),
+                        b.path("sizeBytes").asLong(0L),
+                        b.path("fileCount").asInt(0),
+                        b.path("includeRuns").asBoolean(false)
+                ));
+            }
+        }
+        return new BackupStatusSnapshot(
+                cfg.path("provider").asText(""),
+                cfg.path("resolvedLocalDir").asText(""),
+                cfg.path("includeRuns").asBoolean(false),
+                cfg.path("keepCount").asInt(0),
+                cfg.path("scheduleEnabled").asBoolean(false),
+                cfg.path("scheduleCron").asText(""),
+                cfg.path("onLightsOut").asBoolean(false),
+                cfg.path("driveFolderName").asText(""),
+                cfg.path("sandboxProfile").asBoolean(false),
+                ga.path("credentialsPresent").asBoolean(false),
+                ga.path("connected").asBoolean(false),
+                root.path("activeProviderConfigured").asBoolean(false),
+                root.path("activeProviderStatusMessage").asText(""),
+                op.path("kind").asText(""),
+                op.path("phase").asText(""),
+                op.path("inProgress").asBoolean(false),
+                op.path("success").asBoolean(false),
+                op.path("backupId").asText(""),
+                op.path("message").asText(""),
+                op.path("safetyBackupPath").asText(""),
+                List.copyOf(backups)
+        );
+    }
+
+    public static ApiResult connectGoogleBackupJsonRaw() {
+
+        return getRaw("/api/v1/backup/google/connect?mode=json");
+    }
+
+    public static ApiResult updateBackupConfigRaw(final Map<String, Object> payload) {
+
+        requireSandbox("POST /api/v1/backup/config");
+        return postJsonRaw("/api/v1/backup/config", payload);
+    }
+
+    public static ApiResult restoreBackupRaw(final String backupId) {
+
+        requireSandbox("POST /api/v1/backup/restore/{id}");
+        return postJsonRaw("/api/v1/backup/restore/" + encodeSegment(backupId), null);
+    }
+
+    public static ApiResult deleteBackupRaw(final String backupId) {
+
+        requireSandbox("DELETE /api/v1/backup/{id}");
+        return deleteRaw("/api/v1/backup/" + encodeSegment(backupId));
     }
 
     private static void requireSandbox(final String operation) {

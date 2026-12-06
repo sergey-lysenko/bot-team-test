@@ -188,6 +188,27 @@ public record Locators() {
     public static final String STORAGE_BUCKETS_GRID = "Storage Buckets Grid";
     public static final String STORAGE_TABLES_GRID = "Storage Tables Grid";
     public static final String STORAGE_LARGEST_GRID = "Storage Largest Grid";
+    public static final String STORAGE_BACKUP_PANEL = "Storage Backup Panel";
+    public static final String STORAGE_BACKUP_STATUS_PILL = "Storage Backup Status Pill";
+    public static final String STORAGE_BACKUP_NOW_BUTTON = "Storage Backup Now Button";
+    public static final String STORAGE_BACKUP_RELOAD_BUTTON = "Storage Backup Reload Button";
+    public static final String STORAGE_BACKUP_PROGRESS = "Storage Backup Progress";
+    public static final String STORAGE_BACKUP_GOOGLE_BAR = "Storage Backup Google Bar";
+    public static final String STORAGE_BACKUP_GOOGLE_PILL = "Storage Backup Google Pill";
+    public static final String STORAGE_BACKUP_GOOGLE_CONNECT_BUTTON = "Storage Backup Google Connect Button";
+    public static final String STORAGE_BACKUP_GOOGLE_DISCONNECT_BUTTON = "Storage Backup Google Disconnect Button";
+    public static final String STORAGE_BACKUP_PROVIDER = "Storage Backup Provider";
+    public static final String STORAGE_BACKUP_DRIVE_FOLDER = "Storage Backup Drive Folder";
+    public static final String STORAGE_BACKUP_LOCAL_DIR = "Storage Backup Local Dir";
+    public static final String STORAGE_BACKUP_KEEP_COUNT = "Storage Backup Keep Count";
+    public static final String STORAGE_BACKUP_CRON = "Storage Backup Cron";
+    public static final String STORAGE_BACKUP_SCHEDULE_ENABLED = "Storage Backup Schedule Enabled";
+    public static final String STORAGE_BACKUP_ON_LIGHTS_OUT = "Storage Backup On Lights Out";
+    public static final String STORAGE_BACKUP_INCLUDE_RUNS = "Storage Backup Include Runs";
+    public static final String STORAGE_BACKUP_SAVE_BUTTON = "Storage Backup Save Button";
+    public static final String STORAGE_BACKUPS_GRID = "Storage Backups Grid";
+    public static final String STORAGE_BACKUP_FIRST_RESTORE_BUTTON = "Storage Backup First Restore Button";
+    public static final String STORAGE_BACKUP_FIRST_DELETE_BUTTON = "Storage Backup First Delete Button";
 
     // Runs View
     public static final String RUNS_METRIC_CARD = "Runs Metric Card";
