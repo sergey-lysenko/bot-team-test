@@ -37,6 +37,7 @@ import static works.lysenko.util.func.core.Assertions.assertTrue;
 public class NavbarHealth extends Leaf {
 
     private TeamApiClient.HealthSnapshot health;
+    private TeamApiClient.HealthSnapshot statusAlias;
     private String brandText = "";
     private String versionText = "";
     private boolean instanceBadgePresent = false;
@@ -65,6 +66,7 @@ public class NavbarHealth extends Leaf {
         ensureNavbarExpanded();
 
         health = TeamApiClient.fetchHealth();
+        statusAlias = TeamApiClient.fetchStatus();
         brandText = find(BRAND_TITLE).getText().trim();
         versionText = UiHelper.isPresentFast(NAVBAR_VERSION_BADGE) ? find(NAVBAR_VERSION_BADGE).getText().trim() : "";
         instanceBadgePresent = UiHelper.isPresentFast(NAVBAR_INSTANCE_BADGE);
@@ -126,6 +128,24 @@ public class NavbarHealth extends Leaf {
     public final boolean verify() throws SafeguardException {
 
         assertTrue(brandText.contains("Bot Team"), "Unexpected navbar brand text: " + brandText);
+        assertTrue(null != statusAlias && "ok".equals(statusAlias.status()),
+                "BT-25 GET /api/v1/status alias did not return status='ok': " + statusAlias);
+        assertEquals(health.instanceName(), statusAlias.instanceName(),
+                "BT-25 /api/v1/status instanceName disagrees with /api/v1/health");
+        assertEquals(health.seedProfile(), statusAlias.seedProfile(),
+                "BT-25 /api/v1/status seedProfile disagrees with /api/v1/health");
+        assertEquals(health.port(), statusAlias.port(),
+                "BT-25 /api/v1/status port disagrees with /api/v1/health");
+        assertEquals(health.workspaces(), statusAlias.workspaces(),
+                "BT-25 /api/v1/status workspaces count disagrees with /api/v1/health");
+        assertEquals(health.agents(), statusAlias.agents(),
+                "BT-25 /api/v1/status agents count disagrees with /api/v1/health");
+        assertEquals(health.llmCmd(), statusAlias.llmCmd(),
+                "BT-25 /api/v1/status llmCmd disagrees with /api/v1/health");
+        assertEquals(health.jiraEnabled(), statusAlias.jiraEnabled(),
+                "BT-25 /api/v1/status jiraEnabled disagrees with /api/v1/health");
+        assertEquals(health.jiraConfigured(), statusAlias.jiraConfigured(),
+                "BT-25 /api/v1/status jiraConfigured disagrees with /api/v1/health");
         assertTrue(!hasEncodingMojibake(brandText),
                 "Navbar brand contains UTF-8/ISO-8859-1 mojibake: '" + brandText + "'");
         assertTrue(versionText.startsWith("v") && versionText.length() > 1,

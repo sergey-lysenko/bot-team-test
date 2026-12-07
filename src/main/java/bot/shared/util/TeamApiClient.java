@@ -261,7 +261,16 @@ public record TeamApiClient() {
 
     public static HealthSnapshot fetchHealth() {
 
-        final JsonNode root = getJson("/api/v1/health");
+        return parseHealthSnapshot(getJson("/api/v1/health"));
+    }
+
+    public static HealthSnapshot fetchStatus() {
+
+        return parseHealthSnapshot(getJson("/api/v1/status"));
+    }
+
+    private static HealthSnapshot parseHealthSnapshot(final JsonNode root) {
+
         return new HealthSnapshot(
                 root.path("status").asText(""),
                 root.path("instanceName").asText(""),
