@@ -59,6 +59,13 @@ public record Locators() {
     public static final String DIALOG_MARKDOWN_PREVIEW = "Dialog Markdown Preview";
     public static final String DIALOG_MONO_PATH = "Dialog Mono Path";
     public static final String NOTIFICATION_TOAST = "Notification Toast";
+    public static final String PDF_LIGHTBOX = "Pdf Lightbox";
+    public static final String PDF_LIGHTBOX_IFRAME = "Pdf Lightbox Iframe";
+    public static final String PDF_LIGHTBOX_DOWNLOAD_LINK = "Pdf Lightbox Download Link";
+    public static final String PDF_LIGHTBOX_OPEN_LINK = "Pdf Lightbox Open Link";
+    public static final String PDF_LIGHTBOX_CLOSE_BUTTON = "Pdf Lightbox Close Button";
+    public static final String IMAGE_LIGHTBOX = "Image Lightbox";
+    public static final String IMAGE_LIGHTBOX_CLOSE_BUTTON = "Image Lightbox Close Button";
 
     // Workspace View & Agent Panels
     public static final String JIRA_COLUMN = "Jira Column";
@@ -83,6 +90,12 @@ public record Locators() {
     public static final String AGENT_SLEEP_BUTTON = "Agent Sleep Button";
     public static final String AGENT_WAKE_FRESH_BUTTON = "Agent Wake Fresh Button";
     public static final String AGENT_SEND_BUTTON = "Agent Send Button";
+    public static final String AGENT_ATTACH_BUTTON = "Agent Attach Button";
+    public static final String AGENT_ATTACH_FILE_INPUT = "Agent Attach File Input";
+    public static final String AGENT_ATTACH_TRAY = "Agent Attach Tray";
+    public static final String AGENT_ATTACH_CHIP = "Agent Attach Chip";
+    public static final String AGENT_ATTACH_PDF_BADGE = "Agent Attach Pdf Badge";
+    public static final String AGENT_ATTACH_REMOVE_BUTTON = "Agent Attach Remove Button";
     public static final String AGENT_ARCHIVE_BUTTON = "Agent Archive Button";
     public static final String AGENT_QUEUE_BUTTON = "Agent Queue Button";
     public static final String AGENT_QUEUE_PANEL = "Agent Queue Panel";
@@ -120,6 +133,15 @@ public record Locators() {
     public static final String MEETING_WAKE_TOOLTIP = "Meeting Wake Tooltip";
     public static final String MEETING_NOTIFY_BAR = "Meeting Notify Bar";
     public static final String MEETING_COMPOSER_INPUT = "Meeting Composer Input";
+    public static final String MEETING_ATTACH_BUTTON = "Meeting Attach Button";
+    public static final String MEETING_ATTACH_FILE_INPUT = "Meeting Attach File Input";
+    public static final String MEETING_ATTACH_TRAY = "Meeting Attach Tray";
+    public static final String MEETING_ATTACH_CHIP = "Meeting Attach Chip";
+    public static final String MEETING_ATTACH_PDF_BADGE = "Meeting Attach Pdf Badge";
+    public static final String MEETING_ATTACH_IMAGE_THUMB = "Meeting Attach Image Thumb";
+    public static final String MEETING_ATTACH_REMOVE_BUTTON = "Meeting Attach Remove Button";
+    public static final String MEETING_CHAT_ATTACHMENT_LINK = "Meeting Chat Attachment Link";
+    public static final String MEETING_CHAT_ATTACHMENT_IMAGE = "Meeting Chat Attachment Image";
     public static final String MEETING_SEND_BUTTON = "Meeting Send Button";
     public static final String MEETING_CLEAR_BUTTON = "Meeting Clear Button";
     public static final String MEETING_CHANNEL_LIST = "Meeting Channel List";

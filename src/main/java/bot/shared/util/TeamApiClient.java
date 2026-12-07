@@ -121,6 +121,22 @@ public record TeamApiClient() {
         }
     }
 
+    public record BinaryApiResult(int statusCode, byte[] body, Map<String, List<String>> headers) {
+
+        public String headerFirst(final String name) {
+
+            if (null == headers || null == name) {
+                return "";
+            }
+            for (final Map.Entry<String, List<String>> e : headers.entrySet()) {
+                if (name.equalsIgnoreCase(e.getKey()) && null != e.getValue() && !e.getValue().isEmpty()) {
+                    return e.getValue().get(0);
+                }
+            }
+            return "";
+        }
+    }
+
     public record StorageOverviewSnapshot(
             String dataDir,
             String formattedTotal,
@@ -830,6 +846,45 @@ public record TeamApiClient() {
         return deleteRaw("/api/v1/backup/" + encodeSegment(backupId));
     }
 
+    public static ApiResult uploadAttachmentRaw(
+            final String filename, final String contentType, final byte[] bytes) {
+
+        requireSandbox("POST /api/v1/attachments");
+        return postMultipartRaw("/api/v1/attachments", "file", filename, contentType, bytes);
+    }
+
+    public static BinaryApiResult fetchAttachmentRaw(final String id) {
+
+        final String url = UiHelper.baseUrl() + "/api/v1/attachments/" + encodeSegment(id);
+        try {
+            final HttpRequest req = HttpRequest.newBuilder()
+                    .uri(URI.create(url))
+                    .timeout(Duration.ofSeconds(15))
+                    .GET()
+                    .build();
+            final HttpResponse<byte[]> resp = HTTP.send(req, HttpResponse.BodyHandlers.ofByteArray());
+            return new BinaryApiResult(
+                    resp.statusCode(),
+                    null == resp.body() ? new byte[0] : resp.body(),
+                    resp.headers().map());
+        } catch (final RuntimeException ex) {
+            throw ex;
+        } catch (final Exception ex) {
+            throw new IllegalStateException("Failed to GET attachment " + url + ": " + ex.getMessage(), ex);
+        }
+    }
+
+    public static ApiResult deleteAttachmentRaw(final String id) {
+
+        requireSandbox("DELETE /api/v1/attachments/{id}");
+        return deleteRaw("/api/v1/attachments/" + encodeSegment(id));
+    }
+
+    public static ApiResult fetchPrintRoomRaw(final String roomId) {
+
+        return getRaw("/api/print/room/" + encodeSegment(roomId));
+    }
+
     private static void requireSandbox(final String operation) {
 
         final HealthSnapshot health = fetchHealth();
@@ -992,6 +1047,46 @@ public record TeamApiClient() {
             throw ex;
         } catch (final Exception ex) {
             throw new IllegalStateException("Failed to POST Bot Team API " + url + ": " + ex.getMessage(), ex);
+        }
+    }
+
+    private static ApiResult postMultipartRaw(
+            final String path,
+            final String fieldName,
+            final String filename,
+            final String contentType,
+            final byte[] bytes) {
+
+        final String url = UiHelper.baseUrl() + path;
+        final String boundary = "----BotTeamQaBoundary" + System.nanoTime();
+        final String safeName = (null == filename ? "file.bin" : filename).replace("\"", "_").replace("\r", "").replace("\n", "");
+        final String partHead = "--" + boundary + "\r\n"
+                + "Content-Disposition: form-data; name=\"" + fieldName + "\"; filename=\"" + safeName + "\"\r\n"
+                + (null != contentType && !contentType.isBlank() ? ("Content-Type: " + contentType + "\r\n") : "")
+                + "\r\n";
+        final String partTail = "\r\n--" + boundary + "--\r\n";
+        final byte[] headBytes = partHead.getBytes(StandardCharsets.UTF_8);
+        final byte[] tailBytes = partTail.getBytes(StandardCharsets.UTF_8);
+        final byte[] payload = null == bytes ? new byte[0] : bytes;
+        final byte[] combined = new byte[headBytes.length + payload.length + tailBytes.length];
+        System.arraycopy(headBytes, 0, combined, 0, headBytes.length);
+        System.arraycopy(payload, 0, combined, headBytes.length, payload.length);
+        System.arraycopy(tailBytes, 0, combined, headBytes.length + payload.length, tailBytes.length);
+
+        try {
+            final HttpRequest req = HttpRequest.newBuilder()
+                    .uri(URI.create(url))
+                    .timeout(Duration.ofSeconds(20))
+                    .header("Accept", "application/json")
+                    .header("Content-Type", "multipart/form-data; boundary=" + boundary)
+                    .POST(HttpRequest.BodyPublishers.ofByteArray(combined))
+                    .build();
+            final HttpResponse<String> resp = HTTP.send(req, HttpResponse.BodyHandlers.ofString());
+            return toApiResult(resp);
+        } catch (final RuntimeException ex) {
+            throw ex;
+        } catch (final Exception ex) {
+            throw new IllegalStateException("Failed to multipart POST Bot Team API " + url + ": " + ex.getMessage(), ex);
         }
     }
 }

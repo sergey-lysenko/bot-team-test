@@ -410,7 +410,7 @@ class SuiteGuardrailTest {
         int checkedMutators = 0;
         for (int i = 1; i < sections.length; i++) {
             final String body = sections[i];
-            if (body.contains("postJsonRaw(") || body.contains("deleteRaw(")) {
+            if (body.contains("postJsonRaw(") || body.contains("postMultipartRaw(") || body.contains("deleteRaw(")) {
                 checkedMutators++;
                 assertTrue(body.contains("requireSandbox("),
                         "Mutating TeamApiClient method must call requireSandbox(...): "

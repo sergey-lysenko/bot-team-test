@@ -322,10 +322,22 @@ public class BackupRestore extends Leaf {
             assertEquals("local-folder", initialStatus.provider(),
                     "Sandbox :8090 expected default local-folder backup provider");
 
-            assertTrue(null != googleConnectResult && googleConnectResult.statusCode() == 400
-                            && googleConnectResult.body().contains("GOOGLE_DRIVE_CLIENT_ID"),
-                    "GET /api/v1/backup/google/connect?mode=json should return 400 with env hint when unconfigured, got: "
-                            + (googleConnectResult == null ? "null" : googleConnectResult.statusCode() + " " + googleConnectResult.body()));
+            if (!initialStatus.googleCredentialsPresent()) {
+                assertTrue(null != googleConnectResult && googleConnectResult.statusCode() == 400
+                                && googleConnectResult.body().contains("GOOGLE_DRIVE_CLIENT_ID"),
+                        "GET /api/v1/backup/google/connect?mode=json should return 400 with env hint when unconfigured, got: "
+                                + (googleConnectResult == null ? "null" : googleConnectResult.statusCode() + " " + googleConnectResult.body()));
+            } else {
+                final String authUrl = null == googleConnectResult ? "" : googleConnectResult.json().path("authUrl").asText("");
+                final String redirectUri = null == googleConnectResult ? "" : googleConnectResult.json().path("redirectUri").asText("");
+                assertTrue(null != googleConnectResult && googleConnectResult.statusCode() == 200
+                                && authUrl.startsWith("https://accounts.google.com/o/oauth2/v2/auth")
+                                && authUrl.contains("code_challenge_method=S256")
+                                && authUrl.contains("drive.file")
+                                && redirectUri.endsWith("/api/v1/backup/google/callback"),
+                        "GET /api/v1/backup/google/connect?mode=json should return 200 with PKCE S256 drive.file authUrl when configured, got: "
+                                + (googleConnectResult == null ? "null" : googleConnectResult.statusCode() + " " + googleConnectResult.body()));
+            }
 
             assertTrue(null != badConfigResult && badConfigResult.statusCode() == 400,
                     "POST /api/v1/backup/config must reject invalid cron with HTTP 400");

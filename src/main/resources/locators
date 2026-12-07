@@ -41,8 +41,8 @@ Navbar Bar==//vaadin-horizontal-layout[contains(@class, 'bt-navbar-bar')]
 Navbar Right==//vaadin-horizontal-layout[contains(@class, 'bt-navbar-right')]
 
 # Overlays & Dialogs
-Opened Overlay==//vaadin-combo-box-overlay[@opened] | //vaadin-dialog-overlay[@opened] | //vaadin-select-overlay[@opened]
-Opened Dialog==//vaadin-dialog-overlay[@opened]
+Opened Overlay==//vaadin-combo-box-overlay[@opened or @closing] | //vaadin-dialog-overlay[@opened or @closing] | //vaadin-select-overlay[@opened or @closing]
+Opened Dialog==//vaadin-dialog-overlay[@opened or @closing]
 Dialog By Header==//vaadin-dialog-overlay[@opened and .//*[contains(normalize-space(.), '%s')]]
 Dialog Button==//vaadin-dialog-overlay[@opened]//vaadin-button[normalize-space(.)='%s']
 Dialog Text Field By Label==//vaadin-dialog-overlay[@opened]//vaadin-text-field[.//label[contains(normalize-space(.), '%s')]]
@@ -53,6 +53,13 @@ Dialog Text Area Input==//vaadin-dialog-overlay[@opened]//vaadin-text-area//text
 Dialog Markdown Preview==//vaadin-dialog-overlay[@opened]//*[contains(@class, 'bt-md')]
 Dialog Mono Path==//vaadin-dialog-overlay[@opened]//span[contains(@class, 'bt-mono')]
 Notification Toast==//vaadin-notification-card
+Pdf Lightbox==//div[@data-testid='pdf-lightbox']
+Pdf Lightbox Iframe==//div[@data-testid='pdf-lightbox']//iframe[contains(@class, 'bt-lightbox-pdf')]
+Pdf Lightbox Download Link==//div[@data-testid='pdf-lightbox']//a[@download]
+Pdf Lightbox Open Link==//div[@data-testid='pdf-lightbox']//a[@target='_blank']
+Pdf Lightbox Close Button==//div[@data-testid='pdf-lightbox']//button[contains(@class, 'bt-lightbox-close')]
+Image Lightbox==//div[@data-testid='image-lightbox']
+Image Lightbox Close Button==//div[@data-testid='image-lightbox']//button[contains(@class, 'bt-lightbox-close')]
 
 # Workspace View & Agent Panels
 Jira Column==//div[contains(@class, 'bt-col') and .//span[starts-with(normalize-space(.), 'Jira (')]]
@@ -77,6 +84,12 @@ Agent Repo Label==//div[contains(@class, 'bt-col') and .//vaadin-combo-box]//spa
 Agent Sleep Button==//div[contains(@class, 'bt-col') and .//vaadin-combo-box]//vaadin-button[contains(normalize-space(.), 'Sleep')]
 Agent Wake Fresh Button==//div[contains(@class, 'bt-col') and .//vaadin-combo-box]//vaadin-button[contains(normalize-space(.), 'Wake Fresh')]
 Agent Send Button==//div[contains(@class, 'bt-col') and .//vaadin-combo-box]//vaadin-button[@data-testid='agent-send-btn']
+Agent Attach Button==(//div[contains(@class, 'bt-col') and .//vaadin-combo-box]//vaadin-button[@data-testid='attach-image-btn'])[1]
+Agent Attach File Input==(//div[contains(@class, 'bt-col') and .//vaadin-combo-box]//input[@data-testid='image-file-input'])[1]
+Agent Attach Tray==(//div[contains(@class, 'bt-col') and .//vaadin-combo-box]//div[@data-testid='image-attach-tray'])[1]
+Agent Attach Chip==(//div[contains(@class, 'bt-col') and .//vaadin-combo-box]//div[@data-testid='image-attach-tray'])[1]//div[@data-testid='attach-chip']
+Agent Attach Pdf Badge==(//div[contains(@class, 'bt-col') and .//vaadin-combo-box]//div[@data-testid='image-attach-tray'])[1]//div[@data-testid='attach-pdf-badge']
+Agent Attach Remove Button==(//div[contains(@class, 'bt-col') and .//vaadin-combo-box]//div[@data-testid='image-attach-tray'])[1]//vaadin-button[@data-testid='attach-remove-btn']
 Agent Archive Button==(//div[contains(@class, 'bt-col') and .//vaadin-combo-box]//vaadin-button[@data-testid='session-archive-btn'])[1]
 Agent Queue Button==(//div[contains(@class, 'bt-col') and .//vaadin-combo-box]//vaadin-button[@data-testid='agent-queue-btn'])[1]
 Agent Queue Panel==(//div[contains(@class, 'bt-col') and .//vaadin-combo-box]//div[@data-testid='agent-queue-panel'])[1]
@@ -114,6 +127,15 @@ Meeting Message Header==//div[contains(@class, 'bt-chat-log')]//div[contains(con
 Meeting Wake Tooltip==//div[contains(@class, 'bt-chat-log')]//div[contains(concat(' ', normalize-space(@class), ' '), ' bt-msg ')]//vaadin-tooltip
 Meeting Notify Bar==//span[contains(@class, 'bt-notify-bar')]
 Meeting Composer Input==//div[contains(@class, 'bt-meeting-chat-col')]//vaadin-text-area//textarea
+Meeting Attach Button==//div[contains(@class, 'bt-meeting-chat-col')]//vaadin-button[@data-testid='attach-image-btn']
+Meeting Attach File Input==//div[contains(@class, 'bt-meeting-chat-col')]//input[@data-testid='image-file-input']
+Meeting Attach Tray==//div[contains(@class, 'bt-meeting-chat-col')]//div[@data-testid='image-attach-tray']
+Meeting Attach Chip==//div[contains(@class, 'bt-meeting-chat-col')]//div[@data-testid='attach-chip']
+Meeting Attach Pdf Badge==//div[contains(@class, 'bt-meeting-chat-col')]//div[@data-testid='attach-pdf-badge']
+Meeting Attach Image Thumb==//div[contains(@class, 'bt-meeting-chat-col')]//img[contains(@class, 'bt-attach-thumb')]
+Meeting Attach Remove Button==//div[contains(@class, 'bt-meeting-chat-col')]//vaadin-button[@data-testid='attach-remove-btn']
+Meeting Chat Attachment Link==//div[@data-testid='meeting-chat-log']//a[@href='%s']
+Meeting Chat Attachment Image==//div[@data-testid='meeting-chat-log']//img[@src='%s']
 Meeting Send Button==//vaadin-button[normalize-space(.)='Send to Room']
 Meeting Clear Button==//vaadin-button[normalize-space(.)='Clear Room']
 Meeting Channel List==//div[@data-testid='channel-list']
