@@ -80,6 +80,7 @@ Agent Memory Button==(//div[contains(@class, 'bt-col') and .//vaadin-combo-box]/
 Agent Chip==(//div[contains(@class, 'bt-col') and .//vaadin-combo-box]//span[contains(@class, 'bt-chip')])[1]
 Agent Composer Input==(//div[contains(@class, 'bt-col') and .//vaadin-combo-box]//vaadin-text-area//textarea)[1]
 Agent Status Pill==//div[contains(@class, 'bt-col') and .//vaadin-combo-box]//span[contains(@class, 'bt-pill') and (normalize-space(.)='Awake' or starts-with(normalize-space(.), 'Running'))]
+Agent Sleepiness Badge==//div[contains(@class, 'bt-col') and .//vaadin-combo-box]//span[@data-testid='agent-sleepiness-badge']
 Agent Repo Label==//div[contains(@class, 'bt-col') and .//vaadin-combo-box]//span[contains(@class, 'bt-mono')]
 Agent Sleep Button==//div[contains(@class, 'bt-col') and .//vaadin-combo-box]//vaadin-button[contains(normalize-space(.), 'Sleep')]
 Agent Wake Fresh Button==//div[contains(@class, 'bt-col') and .//vaadin-combo-box]//vaadin-button[contains(normalize-space(.), 'Wake Fresh')]
@@ -249,6 +250,9 @@ Settings Ambient Max Input==//vaadin-integer-field[@data-testid='settings-ambien
 Settings Ambient Quiet Input==//vaadin-integer-field[@data-testid='settings-ambient-quiet-max']//input
 Settings Ambient Effort==//vaadin-select[@data-testid='settings-ambient-effort']
 Settings Ambient Concurrent Input==//vaadin-integer-field[@data-testid='settings-ambient-max-concurrent']//input
+Settings Autosleep Enabled==//vaadin-checkbox[@data-testid='settings-autosleep-enabled']
+Settings Autosleep Threshold Field==//vaadin-integer-field[@data-testid='settings-autosleep-threshold']
+Settings Autosleep Threshold Input==//vaadin-integer-field[@data-testid='settings-autosleep-threshold']//input
 
 # Vaadin Grid Shadow Selectors
 Grid Header Tr Css==[id='header'] tr

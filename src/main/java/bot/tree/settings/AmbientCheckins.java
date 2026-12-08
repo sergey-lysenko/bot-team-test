@@ -83,52 +83,65 @@ public class AmbientCheckins extends Leaf {
         if (health.isSandbox()) {
             sandboxMutationsExercised = true;
 
-            final TeamApiClient.ApiResult badRange = TeamApiClient.updateRoomCheckinsConfigRaw(
-                    Map.of("minMinutes", 120, "maxMinutes", 60));
-            final TeamApiClient.ApiResult badQuiet = TeamApiClient.updateRoomCheckinsConfigRaw(
-                    Map.of("minMinutes", 45, "maxMinutes", 180, "maxQuietMinutes", 100));
-            final TeamApiClient.ApiResult badEffort = TeamApiClient.updateRoomCheckinsConfigRaw(
-                    Map.of("effort", "turbo"));
-            final TeamApiClient.ApiResult badConc = TeamApiClient.updateRoomCheckinsConfigRaw(
-                    Map.of("maxConcurrent", 9));
-            invalidBoundsRejected = badRange.statusCode() == 400
-                    && badQuiet.statusCode() == 400
-                    && badEffort.statusCode() == 400
-                    && badConc.statusCode() == 400;
+            try {
+                final TeamApiClient.ApiResult badRange = TeamApiClient.updateRoomCheckinsConfigRaw(
+                        Map.of("minMinutes", 120, "maxMinutes", 60));
+                final TeamApiClient.ApiResult badQuiet = TeamApiClient.updateRoomCheckinsConfigRaw(
+                        Map.of("minMinutes", 45, "maxMinutes", 180, "maxQuietMinutes", 100));
+                final TeamApiClient.ApiResult badEffort = TeamApiClient.updateRoomCheckinsConfigRaw(
+                        Map.of("effort", "turbo"));
+                final TeamApiClient.ApiResult badConc = TeamApiClient.updateRoomCheckinsConfigRaw(
+                        Map.of("maxConcurrent", 9));
+                invalidBoundsRejected = badRange.statusCode() == 400
+                        && badQuiet.statusCode() == 400
+                        && badEffort.statusCode() == 400
+                        && badConc.statusCode() == 400;
 
-            mutatedConfig = true;
-            final boolean targetEnabled = !initialOverview.enabled();
-            final TeamApiClient.CheckinOverview updated = TeamApiClient.updateRoomCheckinsConfig(
-                    targetEnabled, 30, 90, 240, "medium", 2);
-            final TeamApiClient.CheckinOverview reloaded = TeamApiClient.fetchRoomCheckins();
+                mutatedConfig = true;
+                final boolean targetEnabled = !initialOverview.enabled();
+                final TeamApiClient.CheckinOverview updated = TeamApiClient.updateRoomCheckinsConfig(
+                        targetEnabled, 30, 90, 240, "medium", 2);
+                final TeamApiClient.CheckinOverview reloaded = TeamApiClient.fetchRoomCheckins();
 
-            configRoundtripVerified = updated.enabled() == targetEnabled
-                    && updated.minMinutes() == 30
-                    && updated.maxMinutes() == 90
-                    && updated.maxQuietMinutes() == 240
-                    && "medium".equals(updated.effort())
-                    && updated.maxConcurrent() == 2
-                    && reloaded.enabled() == targetEnabled
-                    && reloaded.minMinutes() == 30
-                    && reloaded.maxMinutes() == 90
-                    && reloaded.maxQuietMinutes() == 240
-                    && "medium".equals(reloaded.effort())
-                    && reloaded.maxConcurrent() == 2;
+                configRoundtripVerified = updated.enabled() == targetEnabled
+                        && updated.minMinutes() == 30
+                        && updated.maxMinutes() == 90
+                        && updated.maxQuietMinutes() == 240
+                        && "medium".equals(updated.effort())
+                        && updated.maxConcurrent() == 2
+                        && reloaded.enabled() == targetEnabled
+                        && reloaded.minMinutes() == 30
+                        && reloaded.maxMinutes() == 90
+                        && reloaded.maxQuietMinutes() == 240
+                        && "medium".equals(reloaded.effort())
+                        && reloaded.maxConcurrent() == 2;
+            } finally {
+                restoreConfig();
+            }
         }
     }
 
     @Override
     public final void finals() {
 
+        restoreConfig();
+    }
+
+    private void restoreConfig() {
+
         if (mutatedConfig && null != initialOverview) {
-            final Map<String, Object> restore = new LinkedHashMap<>();
-            restore.put("enabled", initialOverview.enabled());
-            restore.put("minMinutes", initialOverview.minMinutes());
-            restore.put("maxMinutes", initialOverview.maxMinutes());
-            restore.put("maxQuietMinutes", initialOverview.maxQuietMinutes());
-            restore.put("effort", initialOverview.effort());
-            restore.put("maxConcurrent", initialOverview.maxConcurrent());
-            TeamApiClient.updateRoomCheckinsConfigRaw(restore);
+            try {
+                final Map<String, Object> restore = new LinkedHashMap<>();
+                restore.put("enabled", initialOverview.enabled());
+                restore.put("minMinutes", initialOverview.minMinutes());
+                restore.put("maxMinutes", initialOverview.maxMinutes());
+                restore.put("maxQuietMinutes", initialOverview.maxQuietMinutes());
+                restore.put("effort", initialOverview.effort());
+                restore.put("maxConcurrent", initialOverview.maxConcurrent());
+                TeamApiClient.updateRoomCheckinsConfigRaw(restore);
+            } catch (final Exception ignored) {
+                // Best-effort restore
+            }
             mutatedConfig = false;
         }
     }

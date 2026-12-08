@@ -91,112 +91,103 @@ public class AmbientCatchUp extends Leaf {
         }
         sandboxExercised = true;
 
-        // 1. Enable ambient catch-ups via API and verify live @Push update on meeting-ambient-pill
-        configMutated = true;
-        TeamApiClient.updateRoomCheckinsConfig(true, 30, 120, 300, "low", 1);
-        final String expectedActivePill = "👀 Ambient: 30\u2013120m";
-        UiHelper.waitUntil(this, Duration.ofSeconds(10), "meeting-ambient-pill to update live via @Push",
-                () -> expectedActivePill.equals(readTextSafe(MEETING_AMBIENT_PILL)));
-        livePushPillUpdated = expectedActivePill.equals(readTextSafe(MEETING_AMBIENT_PILL));
+        try {
+            // 1. Enable ambient catch-ups via API and verify live @Push update on meeting-ambient-pill
+            configMutated = true;
+            TeamApiClient.updateRoomCheckinsConfig(true, 30, 120, 300, "low", 1);
+            final String expectedActivePill = "👀 Ambient: 30\u2013120m";
+            UiHelper.waitUntil(this, Duration.ofSeconds(10), "meeting-ambient-pill to update live via @Push",
+                    () -> expectedActivePill.equals(readTextSafe(MEETING_AMBIENT_PILL)));
+            livePushPillUpdated = expectedActivePill.equals(readTextSafe(MEETING_AMBIENT_PILL));
 
-        // 2. Per-agent toggle roundtrip exercising multi-word role slug resolution (multi-role-lab/qa-lead)
-        final String turingLoc = descriptor(MEETING_ROSTER_ITEM_BY_AGENT, MULTI_WORD_AGENT_ID);
-        toggledMultiWord = true;
-        final TeamApiClient.AgentCheckinSnapshot disabledTuring =
-                TeamApiClient.toggleAgentCheckin(MULTI_WORD_WS, MULTI_WORD_ROLE_SLUG, false);
-        UiHelper.waitUntil(this, Duration.ofSeconds(10), "Turing roster tooltip to show Ambient catch-up: off",
-                () -> readTitleSafe(turingLoc).contains("Ambient catch-up: off"));
-        final TeamApiClient.AgentCheckinSnapshot enabledTuring =
-                TeamApiClient.toggleAgentCheckin(MULTI_WORD_WS, MULTI_WORD_ROLE_SLUG, true);
-        toggledMultiWord = false;
-        UiHelper.waitUntil(this, Duration.ofSeconds(10), "Turing roster tooltip to show Ambient catch-up: on",
-                () -> readTitleSafe(turingLoc).contains("Ambient catch-up: on"));
-        toggleRoundtripOk = MULTI_WORD_AGENT_ID.equals(disabledTuring.agentId())
-                && !disabledTuring.enabled()
-                && MULTI_WORD_AGENT_ID.equals(enabledTuring.agentId())
-                && enabledTuring.enabled();
+            // 2. Per-agent toggle roundtrip exercising multi-word role slug resolution (multi-role-lab/qa-lead)
+            final String turingLoc = descriptor(MEETING_ROSTER_ITEM_BY_AGENT, MULTI_WORD_AGENT_ID);
+            toggledMultiWord = true;
+            final TeamApiClient.AgentCheckinSnapshot disabledTuring =
+                    TeamApiClient.toggleAgentCheckin(MULTI_WORD_WS, MULTI_WORD_ROLE_SLUG, false);
+            UiHelper.waitUntil(this, Duration.ofSeconds(10), "Turing roster tooltip to show Ambient catch-up: off",
+                    () -> readTitleSafe(turingLoc).contains("Ambient catch-up: off"));
+            final TeamApiClient.AgentCheckinSnapshot enabledTuring =
+                    TeamApiClient.toggleAgentCheckin(MULTI_WORD_WS, MULTI_WORD_ROLE_SLUG, true);
+            toggledMultiWord = false;
+            UiHelper.waitUntil(this, Duration.ofSeconds(10), "Turing roster tooltip to show Ambient catch-up: on",
+                    () -> readTitleSafe(turingLoc).contains("Ambient catch-up: on"));
+            toggleRoundtripOk = MULTI_WORD_AGENT_ID.equals(disabledTuring.agentId())
+                    && !disabledTuring.enabled()
+                    && MULTI_WORD_AGENT_ID.equals(enabledTuring.agentId())
+                    && enabledTuring.enabled();
 
-        // 3. Deterministic zero-LLM unread watermark -> DRY_RUN -> SKIPPED_NO_UNREAD + quietStreak lifecycle
-        final TeamApiClient.AgentCheckinSnapshot baselineAgent =
-                TeamApiClient.fetchRoomCheckins().findAgent(TARGET_AGENT_ID);
-        if (null != baselineAgent && baselineAgent.unreadCount() > 0) {
-            TeamApiClient.triggerAgentCheckinRaw(TARGET_WS, TARGET_ROLE, true);
-        }
+            // 3. Deterministic zero-LLM unread watermark -> DRY_RUN -> SKIPPED_NO_UNREAD + quietStreak lifecycle
+            final TeamApiClient.AgentCheckinSnapshot baselineAgent =
+                    TeamApiClient.fetchRoomCheckins().findAgent(TARGET_AGENT_ID);
+            if (null != baselineAgent && baselineAgent.unreadCount() > 0) {
+                TeamApiClient.triggerAgentCheckinRaw(TARGET_WS, TARGET_ROLE, true);
+            }
 
-        final String nikolaLoc = descriptor(MEETING_ROSTER_ITEM_BY_AGENT, TARGET_AGENT_ID);
-        final String probeMarker = "BT-14 ambient unread watermark verification probe";
-        final TeamApiClient.ApiResult postRes = TeamApiClient.postRoomMessageNoDispatch(
-                "general", "[QA] " + probeMarker + " (dispatch=false).");
-        assertTrue(postRes.is2xx(), "Failed to post sandbox unread probe message: HTTP " + postRes.statusCode());
+            final String nikolaLoc = descriptor(MEETING_ROSTER_ITEM_BY_AGENT, TARGET_AGENT_ID);
+            final String probeMarker = "BT-14 ambient unread watermark verification probe";
+            final TeamApiClient.ApiResult postRes = TeamApiClient.postRoomMessageNoDispatch(
+                    "general", "[QA] " + probeMarker + " (dispatch=false).");
+            assertTrue(postRes.is2xx(), "Failed to post sandbox unread probe message: HTTP " + postRes.statusCode());
 
-        UiHelper.waitUntil(this, Duration.ofSeconds(10), "Nikola roster item to show unread suffix via @Push",
-                () -> readTextSafe(nikolaLoc).contains("unread")
-                        && !readTitleSafe(nikolaLoc).contains("Unread: 0"));
-        unreadBadgeAppeared = readTextSafe(nikolaLoc).contains("unread");
+            UiHelper.waitUntil(this, Duration.ofSeconds(10), "Nikola roster item to show unread suffix via @Push",
+                    () -> readTextSafe(nikolaLoc).contains("unread")
+                            && !readTitleSafe(nikolaLoc).contains("Unread: 0"));
+            unreadBadgeAppeared = readTextSafe(nikolaLoc).contains("unread");
 
-        final TeamApiClient.ApiResult dryRunRes = TeamApiClient.triggerAgentCheckinRaw(TARGET_WS, TARGET_ROLE, true);
-        final TeamApiClient.TriggerSnapshot dryRun = TeamApiClient.parseTriggerSnapshot(dryRunRes.json());
-        dryRunVerified = dryRunRes.statusCode() == 200
-                && dryRun.dryRun()
-                && TARGET_AGENT_ID.equals(dryRun.agentId())
-                && "DRY_RUN".equals(dryRun.outcome())
-                && dryRun.unreadCount() >= 1
-                && dryRun.runId().isBlank()
-                && dryRun.promptPreview().startsWith("[AMBIENT ROOM CATCH-UP #general]")
-                && dryRun.promptPreview().contains("NO_ACTION")
-                && dryRun.promptPreview().contains(probeMarker)
-                && !dryRun.nextCheckAt().isBlank();
+            final TeamApiClient.ApiResult dryRunRes = TeamApiClient.triggerAgentCheckinRaw(TARGET_WS, TARGET_ROLE, true);
+            final TeamApiClient.TriggerSnapshot dryRun = TeamApiClient.parseTriggerSnapshot(dryRunRes.json());
+            dryRunVerified = dryRunRes.statusCode() == 200
+                    && dryRun.dryRun()
+                    && TARGET_AGENT_ID.equals(dryRun.agentId())
+                    && "DRY_RUN".equals(dryRun.outcome())
+                    && dryRun.unreadCount() >= 1
+                    && dryRun.runId().isBlank()
+                    && dryRun.promptPreview().startsWith("[AMBIENT ROOM CATCH-UP #general]")
+                    && dryRun.promptPreview().contains("NO_ACTION")
+                    && dryRun.promptPreview().contains(probeMarker)
+                    && !dryRun.nextCheckAt().isBlank();
 
-        UiHelper.waitUntil(this, Duration.ofSeconds(10), "Nikola unread badge to clear after dryRun=true",
-                () -> !readTextSafe(nikolaLoc).contains("unread")
-                        && readTitleSafe(nikolaLoc).contains("Unread: 0")
-                        && readTitleSafe(nikolaLoc).contains("Last: DRY_RUN"));
-        unreadBadgeCleared = !readTextSafe(nikolaLoc).contains("unread")
-                && readTitleSafe(nikolaLoc).contains("Unread: 0");
+            UiHelper.waitUntil(this, Duration.ofSeconds(10), "Nikola unread badge to clear after dryRun=true",
+                    () -> !readTextSafe(nikolaLoc).contains("unread")
+                            && readTitleSafe(nikolaLoc).contains("Unread: 0")
+                            && readTitleSafe(nikolaLoc).contains("Last: DRY_RUN"));
+            unreadBadgeCleared = !readTextSafe(nikolaLoc).contains("unread")
+                    && readTitleSafe(nikolaLoc).contains("Unread: 0");
 
-        final TeamApiClient.ApiResult secondRes = TeamApiClient.triggerAgentCheckinRaw(TARGET_WS, TARGET_ROLE, true);
-        final TeamApiClient.TriggerSnapshot second = TeamApiClient.parseTriggerSnapshot(secondRes.json());
-        final TeamApiClient.AgentCheckinSnapshot afterSecond =
-                TeamApiClient.fetchRoomCheckins().findAgent(TARGET_AGENT_ID);
-        secondTriggerSkipped = secondRes.statusCode() == 200
-                && "SKIPPED_NO_UNREAD".equals(second.outcome())
-                && second.unreadCount() == 0
-                && second.promptPreview().isBlank()
-                && null != afterSecond
-                && afterSecond.quietStreak() >= 1
-                && "SKIPPED_NO_UNREAD".equals(afterSecond.lastOutcome());
+            final TeamApiClient.ApiResult secondRes = TeamApiClient.triggerAgentCheckinRaw(TARGET_WS, TARGET_ROLE, true);
+            final TeamApiClient.TriggerSnapshot second = TeamApiClient.parseTriggerSnapshot(secondRes.json());
+            final TeamApiClient.AgentCheckinSnapshot afterSecond =
+                    TeamApiClient.fetchRoomCheckins().findAgent(TARGET_AGENT_ID);
+            secondTriggerSkipped = secondRes.statusCode() == 200
+                    && "SKIPPED_NO_UNREAD".equals(second.outcome())
+                    && second.unreadCount() == 0
+                    && second.promptPreview().isBlank()
+                    && null != afterSecond
+                    && afterSecond.quietStreak() >= 1
+                    && "SKIPPED_NO_UNREAD".equals(afterSecond.lastOutcome());
 
-        final TeamApiClient.ApiResult ghostRes = TeamApiClient.triggerAgentCheckinRaw("alpha-lab", "ghost", true);
-        unknownAgentRejected = ghostRes.statusCode() == 400;
+            final TeamApiClient.ApiResult ghostRes = TeamApiClient.triggerAgentCheckinRaw("alpha-lab", "ghost", true);
+            unknownAgentRejected = ghostRes.statusCode() == 400;
 
-        // 4. Clicking meeting-ambient-pill navigates to /settings (desktop viewport)
-        if (!ViewportHelper.isNarrow() && UiHelper.isDisplayedFast(MEETING_AMBIENT_PILL)) {
-            UiHelper.clickVisible(this, MEETING_AMBIENT_PILL);
-            UiHelper.waitUntil(this, Duration.ofSeconds(10), "Ambient pill click to navigate to /settings",
-                    () -> View.SETTINGS.matchesUrl(UiHelper.currentUrl()));
-            UiHelper.waitForIdle(this);
-            navigatedToSettings = true;
-            pillNavigationVerified = View.SETTINGS.matchesUrl(UiHelper.currentUrl());
+            // 4. Clicking meeting-ambient-pill navigates to /settings (desktop viewport)
+            if (!ViewportHelper.isNarrow() && UiHelper.isDisplayedFast(MEETING_AMBIENT_PILL)) {
+                UiHelper.clickVisible(this, MEETING_AMBIENT_PILL);
+                UiHelper.waitUntil(this, Duration.ofSeconds(10), "Ambient pill click to navigate to /settings",
+                        () -> View.SETTINGS.matchesUrl(UiHelper.currentUrl()));
+                UiHelper.waitForIdle(this);
+                navigatedToSettings = true;
+                pillNavigationVerified = View.SETTINGS.matchesUrl(UiHelper.currentUrl());
+            }
+        } finally {
+            restoreSandboxConfig();
         }
     }
 
     @Override
     public final void finals() {
 
-        if (toggledMultiWord) {
-            TeamApiClient.toggleAgentCheckin(MULTI_WORD_WS, MULTI_WORD_ROLE_SLUG, true);
-            toggledMultiWord = false;
-        }
-        if (configMutated && null != initialOverview) {
-            TeamApiClient.updateRoomCheckinsConfig(
-                    initialOverview.enabled(),
-                    initialOverview.minMinutes(),
-                    initialOverview.maxMinutes(),
-                    initialOverview.maxQuietMinutes(),
-                    initialOverview.effort(),
-                    initialOverview.maxConcurrent());
-            configMutated = false;
-        }
+        restoreSandboxConfig();
         if (navigatedToSettings) {
             UiHelper.navigate(this, View.MEETING_ROOM);
             navigatedToSettings = false;
@@ -206,6 +197,32 @@ public class AmbientCatchUp extends Leaf {
             UiHelper.waitUntil(this, Duration.ofSeconds(10), "meeting-ambient-pill to restore in finals",
                     () -> restoredPill.equals(readTextSafe(MEETING_AMBIENT_PILL)));
             UiHelper.waitForIdle(this);
+        }
+    }
+
+    private void restoreSandboxConfig() {
+
+        if (toggledMultiWord) {
+            try {
+                TeamApiClient.toggleAgentCheckin(MULTI_WORD_WS, MULTI_WORD_ROLE_SLUG, true);
+            } catch (final Exception ignored) {
+                // Best-effort restore
+            }
+            toggledMultiWord = false;
+        }
+        if (configMutated && null != initialOverview) {
+            try {
+                TeamApiClient.updateRoomCheckinsConfig(
+                        initialOverview.enabled(),
+                        initialOverview.minMinutes(),
+                        initialOverview.maxMinutes(),
+                        initialOverview.maxQuietMinutes(),
+                        initialOverview.effort(),
+                        initialOverview.maxConcurrent());
+            } catch (final Exception ignored) {
+                // Best-effort restore
+            }
+            configMutated = false;
         }
     }
 

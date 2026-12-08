@@ -86,6 +86,7 @@ public record Locators() {
     public static final String AGENT_CHIP = "Agent Chip";
     public static final String AGENT_COMPOSER_INPUT = "Agent Composer Input";
     public static final String AGENT_STATUS_PILL = "Agent Status Pill";
+    public static final String AGENT_SLEEPINESS_BADGE = "Agent Sleepiness Badge";
     public static final String AGENT_REPO_LABEL = "Agent Repo Label";
     public static final String AGENT_SLEEP_BUTTON = "Agent Sleep Button";
     public static final String AGENT_WAKE_FRESH_BUTTON = "Agent Wake Fresh Button";
@@ -255,6 +256,9 @@ public record Locators() {
     public static final String SETTINGS_AMBIENT_QUIET_INPUT = "Settings Ambient Quiet Input";
     public static final String SETTINGS_AMBIENT_EFFORT = "Settings Ambient Effort";
     public static final String SETTINGS_AMBIENT_CONCURRENT_INPUT = "Settings Ambient Concurrent Input";
+    public static final String SETTINGS_AUTOSLEEP_ENABLED = "Settings Autosleep Enabled";
+    public static final String SETTINGS_AUTOSLEEP_THRESHOLD_FIELD = "Settings Autosleep Threshold Field";
+    public static final String SETTINGS_AUTOSLEEP_THRESHOLD_INPUT = "Settings Autosleep Threshold Input";
 
     // Vaadin Grid Shadow Selectors
     public static final String GRID_HEADER_TR_CSS = "Grid Header Tr Css";

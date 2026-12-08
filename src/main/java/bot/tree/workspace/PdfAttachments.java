@@ -135,10 +135,15 @@ public class PdfAttachments extends Leaf {
             restContractsVerified = polyCode == 400 && pngAsPdfCode == 400 && pdfAsPngCode == 400 && validRoundTrip;
 
             // 2. Attach structurally valid 1-page PDF via AgentPanel hidden file input (zero LLM run)
+            // Scroll first AgentPanel composer into view so Chrome isDisplayed() sees the rendered tray on narrow viewports
+            UiHelper.scrollIntoView(UiHelper.findRaw(this, AGENT_ATTACH_BUTTON));
             tempPdfFile = writeTempPdf("qa-agent-spec");
             final String urlBefore = UiHelper.currentUrl();
             UiHelper.findRaw(this, AGENT_ATTACH_FILE_INPUT).sendKeys(tempPdfFile.toAbsolutePath().toString());
             UiHelper.waitUntil(this, Duration.ofSeconds(10), "AgentPanel PDF badge chip to appear in tray",
+                    () -> UiHelper.isPresentFast(AGENT_ATTACH_PDF_BADGE));
+            UiHelper.scrollIntoView(UiHelper.findRaw(this, AGENT_ATTACH_PDF_BADGE));
+            UiHelper.waitUntil(this, Duration.ofSeconds(5), "AgentPanel PDF badge chip to be displayed",
                     () -> UiHelper.isDisplayedFast(AGENT_ATTACH_PDF_BADGE));
 
             final WebElement badge = UiHelper.findRaw(this, AGENT_ATTACH_PDF_BADGE);
@@ -169,8 +174,8 @@ public class PdfAttachments extends Leaf {
                     && null != openLink.getAttribute("router-ignore")
                     && urlBefore.equals(UiHelper.currentUrl());
 
-            // 4. Close PDF lightbox via Escape key (tests keyboard dismissal while real PDF is rendered)
-            sendKeys(Keys.ESCAPE);
+            // 4. Close PDF lightbox via Escape key (send to top-level lightbox control so Chrome PDF iframe cannot steal focus)
+            UiHelper.findRaw(this, PDF_LIGHTBOX_CLOSE_BUTTON).sendKeys(Keys.ESCAPE);
             UiHelper.waitUntil(this, Duration.ofSeconds(5), "PDF lightbox to close on Escape",
                     () -> !UiHelper.isPresentFast(PDF_LIGHTBOX));
             pdfLightboxEscapeClosedVerified = !UiHelper.isPresentFast(PDF_LIGHTBOX)
@@ -224,6 +229,16 @@ public class PdfAttachments extends Leaf {
     private void cleanupSandboxState() {
 
         dismissLightboxes();
+        while (UiHelper.isPresentFast(AGENT_ATTACH_REMOVE_BUTTON)) {
+            try {
+                final WebElement removeBtn = UiHelper.findRaw(this, AGENT_ATTACH_REMOVE_BUTTON);
+                UiHelper.scrollIntoView(removeBtn);
+                UiHelper.clickElement(this, removeBtn);
+                UiHelper.waitForIdle(this);
+            } catch (final Exception ignored) {
+                break;
+            }
+        }
         if (null != tempPdfFile) {
             try {
                 Files.deleteIfExists(tempPdfFile);

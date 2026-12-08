@@ -47,7 +47,14 @@ public record TeamApiClient() {
         }
     }
 
-    public record AgentSummary(String id, String role, String displayName, String cwd, boolean running) {
+    public record AgentSummary(
+            String id,
+            String role,
+            String displayName,
+            String cwd,
+            boolean running,
+            int sleepinessScore,
+            String sleepinessLevel) {
     }
 
     public record WorkspaceSummary(String id, String label, String jiraProject, List<AgentSummary> agents) {
@@ -259,6 +266,36 @@ public record TeamApiClient() {
             int proposalCount) {
     }
 
+    public record AgentSleepinessSnapshot(
+            String agentId,
+            String sessionId,
+            int score,
+            String level,
+            int contextScore,
+            int compactionScore,
+            int loadScore,
+            int unconsolidatedScore,
+            int frictionScore,
+            boolean autoSleepEnabled,
+            int autoSleepThreshold) {
+    }
+
+    public record SleepinessOverview(
+            boolean enabled,
+            int threshold,
+            List<AgentSleepinessSnapshot> agents) {
+
+        public AgentSleepinessSnapshot findAgent(final String agentId) {
+
+            for (final AgentSleepinessSnapshot a : agents) {
+                if (a.agentId().equalsIgnoreCase(agentId)) {
+                    return a;
+                }
+            }
+            return null;
+        }
+    }
+
     public static HealthSnapshot fetchHealth() {
 
         return parseHealthSnapshot(getJson("/api/v1/health"));
@@ -302,7 +339,9 @@ public record TeamApiClient() {
                                 ag.path("role").asText(""),
                                 ag.path("displayName").asText(""),
                                 ag.path("cwd").asText(""),
-                                ag.path("running").asBoolean(false)
+                                ag.path("running").asBoolean(false),
+                                ag.path("sleepinessScore").asInt(-1),
+                                ag.path("sleepinessLevel").asText("")
                         ));
                     }
                 }
@@ -892,6 +931,62 @@ public record TeamApiClient() {
     public static ApiResult fetchPrintRoomRaw(final String roomId) {
 
         return getRaw("/api/print/room/" + encodeSegment(roomId));
+    }
+
+    public static SleepinessOverview fetchSleepinessOverview() {
+
+        final JsonNode root = getJson("/api/v1/sleepiness");
+        final List<AgentSleepinessSnapshot> agents = new ArrayList<>();
+        final JsonNode arr = root.path("agents");
+        if (arr.isArray()) {
+            for (final JsonNode n : arr) {
+                agents.add(parseAgentSleepiness(n));
+            }
+        }
+        return new SleepinessOverview(
+                root.path("enabled").asBoolean(false),
+                root.path("threshold").asInt(-1),
+                List.copyOf(agents)
+        );
+    }
+
+    public static ApiResult fetchAgentSleepinessRaw(final String workspace, final String role) {
+
+        return getRaw("/api/v1/agents/" + encodeSegment(workspace) + "/" + encodeSegment(role) + "/sleepiness");
+    }
+
+    public static ApiResult updateSleepinessConfigRaw(final Map<String, Object> payload) {
+
+        requireSandbox("POST /api/v1/sleepiness/config");
+        return postJsonRaw("/api/v1/sleepiness/config", payload);
+    }
+
+    public static ApiResult updateSleepinessConfig(final boolean enabled, final Integer threshold) {
+
+        requireSandbox("POST /api/v1/sleepiness/config");
+        final Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("enabled", enabled);
+        if (null != threshold) {
+            payload.put("threshold", threshold);
+        }
+        return postJsonRaw("/api/v1/sleepiness/config", payload);
+    }
+
+    public static AgentSleepinessSnapshot parseAgentSleepiness(final JsonNode n) {
+
+        return new AgentSleepinessSnapshot(
+                n.path("agentId").asText(""),
+                n.path("sessionId").asText(""),
+                n.path("score").asInt(-1),
+                n.path("level").asText(""),
+                n.path("contextScore").asInt(-1),
+                n.path("compactionScore").asInt(-1),
+                n.path("loadScore").asInt(-1),
+                n.path("unconsolidatedScore").asInt(-1),
+                n.path("frictionScore").asInt(-1),
+                n.path("autoSleepEnabled").asBoolean(false),
+                n.path("autoSleepThreshold").asInt(-1)
+        );
     }
 
     private static void requireSandbox(final String operation) {

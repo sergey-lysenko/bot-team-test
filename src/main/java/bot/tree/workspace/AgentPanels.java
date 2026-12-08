@@ -1,5 +1,7 @@
 package bot.tree.workspace;
 
+import bot.shared.util.TeamApiClient;
+import bot.shared.util.TeamDataValidator;
 import bot.shared.util.UiHelper;
 import bot.shared.util.ViewportHelper;
 import org.openqa.selenium.JavascriptExecutor;
@@ -9,13 +11,16 @@ import works.lysenko.tree.base.Leaf;
 import works.lysenko.util.apis.exception.checked.SafeguardException;
 
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 import static bot.shared.Locators.AGENT_CHIP;
 import static bot.shared.Locators.AGENT_COMPOSER_INPUT;
 import static bot.shared.Locators.AGENT_PANEL;
 import static bot.shared.Locators.AGENT_REPO_LABEL;
 import static bot.shared.Locators.AGENT_SEND_BUTTON;
+import static bot.shared.Locators.AGENT_SLEEPINESS_BADGE;
 import static bot.shared.Locators.AGENT_SLEEP_BUTTON;
 import static bot.shared.Locators.AGENT_STATUS_PILL;
 import static bot.shared.Locators.AGENT_WAKE_FRESH_BUTTON;
@@ -36,10 +41,13 @@ public class AgentPanels extends Leaf {
 
     private static final int MIN_PANEL_WIDTH_PX = 240;
     private static final int MAX_COMPOSER_HEIGHT_PX = 240;
+    private static final Set<String> VALID_SLEEPINESS_LEVELS = Set.of("FRESH", "WARM", "DROWSY", "CRITICAL");
 
     private int panelCount = 0;
     private int minPanelWidthPx = 0;
     private boolean controlsPresent = false;
+    private boolean sleepinessBadgesVerified = false;
+    private String sleepinessDiagnostic = "";
     private boolean chipPrefilled = true;
     private int composerHeightAfterChipPx = 0;
     private double composerFontSizePx = 0.0;
@@ -55,6 +63,8 @@ public class AgentPanels extends Leaf {
         panelCount = 0;
         minPanelWidthPx = 0;
         controlsPresent = false;
+        sleepinessBadgesVerified = false;
+        sleepinessDiagnostic = "";
         chipPrefilled = true;
         composerHeightAfterChipPx = 0;
         composerFontSizePx = 0.0;
@@ -71,11 +81,14 @@ public class AgentPanels extends Leaf {
                 .min()
                 .orElse(0);
         controlsPresent = UiHelper.isPresentFast(AGENT_STATUS_PILL)
+                && UiHelper.isPresentFast(AGENT_SLEEPINESS_BADGE)
                 && UiHelper.isPresentFast(AGENT_REPO_LABEL)
                 && UiHelper.isPresentFast(AGENT_SLEEP_BUTTON)
                 && UiHelper.isPresentFast(AGENT_WAKE_FRESH_BUTTON)
                 && UiHelper.isPresentFast(AGENT_SEND_BUTTON)
                 && UiHelper.isPresentFast(AGENT_COMPOSER_INPUT);
+
+        verifySleepinessBadges();
 
         if (UiHelper.isPresentFast(AGENT_CHIP)) {
             UiHelper.clickVisible(this, AGENT_CHIP);
@@ -168,7 +181,9 @@ public class AgentPanels extends Leaf {
         assertTrue(panelCount > 0, "Expected at least one AgentPanel column in active workspace");
         assertTrue(minPanelWidthPx >= MIN_PANEL_WIDTH_PX,
                 "BT-12 regression: AgentPanel width crushed to " + minPanelWidthPx + "px (expected >= " + MIN_PANEL_WIDTH_PX + "px)");
-        assertTrue(controlsPresent, "AgentPanel missing expected status/git/Sleep/Wake Fresh/composer controls");
+        assertTrue(controlsPresent, "AgentPanel missing expected status/sleepiness/git/Sleep/Wake Fresh/composer controls");
+        assertTrue(sleepinessBadgesVerified,
+                "BT-37 AgentPanel sleepiness badge check failed: " + sleepinessDiagnostic);
         assertTrue(chipPrefilled, "Clicking quick-prompt chip did not prefill agent composer textarea");
         assertTrue(composerHeightAfterChipPx > 0 && composerHeightAfterChipPx <= MAX_COMPOSER_HEIGHT_PX,
                 "BT-12 regression: Agent composer textarea stretched to " + composerHeightAfterChipPx + "px after chip click");
@@ -182,6 +197,95 @@ public class AgentPanels extends Leaf {
             assertTrue(paneRestoreAllVerified, "BT-12 mobile Workspace pane switcher did not restore 'All' stacked mode");
         }
         return true;
+    }
+
+    private void verifySleepinessBadges() {
+
+        final List<WebElement> badges = findAll(AGENT_SLEEPINESS_BADGE, Duration.ZERO);
+        if (badges.size() != panelCount) {
+            sleepinessDiagnostic = "badgeCount=" + badges.size() + " != panelCount=" + panelCount;
+            sleepinessBadgesVerified = false;
+            return;
+        }
+        final String currentWsId = TeamDataValidator.extractWorkspaceIdFromUrl(UiHelper.currentUrl());
+        final List<TeamApiClient.WorkspaceSummary> workspaces = TeamApiClient.fetchWorkspaces();
+        final TeamApiClient.SleepinessOverview overview = TeamApiClient.fetchSleepinessOverview();
+        List<TeamApiClient.AgentSummary> wsAgents = List.of();
+        for (final TeamApiClient.WorkspaceSummary ws : workspaces) {
+            if (ws.id().equalsIgnoreCase(currentWsId)) {
+                wsAgents = ws.agents();
+                break;
+            }
+        }
+        final int vw = ViewportHelper.currentInnerWidth();
+        final List<String> problems = new ArrayList<>();
+        for (int i = 0; i < badges.size(); i++) {
+            final WebElement badge = badges.get(i);
+            UiHelper.scrollIntoView(badge);
+            final String text = null == badge.getText() ? "" : badge.getText().trim();
+            final String scoreAttr = null == badge.getAttribute("data-sleepiness-score")
+                    ? "" : badge.getAttribute("data-sleepiness-score").trim();
+            final String levelAttr = null == badge.getAttribute("data-sleepiness-level")
+                    ? "" : badge.getAttribute("data-sleepiness-level").trim();
+            final String tooltip = null == badge.getAttribute("title")
+                    ? "" : badge.getAttribute("title").trim();
+
+            if (!badge.isDisplayed()) {
+                problems.add("badge[" + i + "] not displayed");
+            }
+            int parsedScore = -1;
+            try {
+                parsedScore = Integer.parseInt(scoreAttr);
+            } catch (final NumberFormatException ignored) {
+                // handled below
+            }
+            if (parsedScore < 0 || parsedScore > 100) {
+                problems.add("badge[" + i + "] invalid data-sleepiness-score='" + scoreAttr + "'");
+            }
+            if (!VALID_SLEEPINESS_LEVELS.contains(levelAttr)) {
+                problems.add("badge[" + i + "] invalid data-sleepiness-level='" + levelAttr + "'");
+            }
+            if (!text.contains(scoreAttr + "%")) {
+                problems.add("badge[" + i + "] label '" + text + "' missing '" + scoreAttr + "%'");
+            }
+            if (!tooltip.contains("Session Sleepiness:")
+                    || !tooltip.contains("Context:")
+                    || !tooltip.contains("Compactions:")
+                    || !tooltip.contains("Load:")
+                    || !tooltip.contains("Unconsolidated:")
+                    || !tooltip.contains("Recent errors:")
+                    || !tooltip.contains("Auto-sleep:")) {
+                problems.add("badge[" + i + "] tooltip missing breakdown fields: " + tooltip);
+            }
+            if (vw > 0) {
+                final double rightEdge = readRightEdgePx(badge);
+                if (rightEdge > vw + 1.5) {
+                    problems.add("badge[" + i + "] overflows viewport right edge (" + rightEdge + " > " + vw + ")");
+                }
+            }
+            if (i < wsAgents.size()) {
+                final TeamApiClient.AgentSummary ag = wsAgents.get(i);
+                if (ag.sleepinessScore() != parsedScore || !ag.sleepinessLevel().equals(levelAttr)) {
+                    problems.add("badge[" + i + "] (" + parsedScore + "/" + levelAttr
+                            + ") disagrees with /api/v1/workspaces (" + ag.sleepinessScore() + "/" + ag.sleepinessLevel() + ")");
+                }
+                final TeamApiClient.AgentSleepinessSnapshot apiSnap = overview.findAgent(ag.id());
+                if (null == apiSnap || apiSnap.score() != parsedScore || !apiSnap.level().equals(levelAttr)) {
+                    problems.add("badge[" + i + "] disagrees with /api/v1/sleepiness for " + ag.id());
+                }
+            }
+        }
+        sleepinessDiagnostic = String.join("; ", problems);
+        sleepinessBadgesVerified = problems.isEmpty();
+    }
+
+    private static double readRightEdgePx(final WebElement el) {
+
+        if (null != Base.exec && Base.exec.wd() instanceof final JavascriptExecutor js) {
+            final Object val = js.executeScript("return arguments[0] ? arguments[0].getBoundingClientRect().right : 0;", el);
+            return val instanceof final Number n ? n.doubleValue() : 0.0;
+        }
+        return 0.0;
     }
 
     private static double readComputedFontSizePx(final WebElement el) {
