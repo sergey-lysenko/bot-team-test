@@ -2,9 +2,11 @@ package bot.tree.workspace;
 
 import bot.shared.util.TeamApiClient;
 import bot.shared.util.UiHelper;
+import org.openqa.selenium.JavascriptExecutor;
 import org.openqa.selenium.Keys;
 import org.openqa.selenium.Rectangle;
 import org.openqa.selenium.WebElement;
+import works.lysenko.Base;
 import works.lysenko.tree.base.Leaf;
 import works.lysenko.util.apis.exception.checked.SafeguardException;
 
@@ -174,10 +176,21 @@ public class PdfAttachments extends Leaf {
                     && null != openLink.getAttribute("router-ignore")
                     && urlBefore.equals(UiHelper.currentUrl());
 
-            // 4. Close PDF lightbox via Escape key (send to top-level lightbox control so Chrome PDF iframe cannot steal focus)
-            UiHelper.findRaw(this, PDF_LIGHTBOX_CLOSE_BUTTON).sendKeys(Keys.ESCAPE);
-            UiHelper.waitUntil(this, Duration.ofSeconds(5), "PDF lightbox to close on Escape",
-                    () -> !UiHelper.isPresentFast(PDF_LIGHTBOX));
+            // 4. Close PDF lightbox via Escape key (re-focus top-level close button in case Chrome PDFium iframe steals focus on load)
+            final WebElement closeBtn = UiHelper.findRaw(this, PDF_LIGHTBOX_CLOSE_BUTTON);
+            focusElement(closeBtn);
+            closeBtn.sendKeys(Keys.ESCAPE);
+            UiHelper.waitUntil(this, Duration.ofSeconds(8), "PDF lightbox to close on Escape", () -> {
+                if (!UiHelper.isPresentFast(PDF_LIGHTBOX)) {
+                    return true;
+                }
+                if (UiHelper.isPresentFast(PDF_LIGHTBOX_CLOSE_BUTTON)) {
+                    final WebElement btn = UiHelper.findRaw(this, PDF_LIGHTBOX_CLOSE_BUTTON);
+                    focusElement(btn);
+                    btn.sendKeys(Keys.ESCAPE);
+                }
+                return !UiHelper.isPresentFast(PDF_LIGHTBOX);
+            });
             pdfLightboxEscapeClosedVerified = !UiHelper.isPresentFast(PDF_LIGHTBOX)
                     && urlBefore.equals(UiHelper.currentUrl());
 
@@ -285,6 +298,13 @@ public class PdfAttachments extends Leaf {
             } catch (final Exception ignored) {
                 // Best-effort overlay cleanup
             }
+        }
+    }
+
+    private static void focusElement(final WebElement el) {
+
+        if (null != el && null != Base.exec && Base.exec.wd() instanceof final JavascriptExecutor js) {
+            js.executeScript("arguments[0].focus();", el);
         }
     }
 

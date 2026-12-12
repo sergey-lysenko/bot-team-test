@@ -37,8 +37,8 @@ public class Settings extends Node implements Puts {
     public final boolean verify() throws SafeguardException {
 
         UiHelper.verify(this, View.SETTINGS);
-        assertTrue(UiHelper.isPresentFast(descriptor(SECTION_HEADING_EXACT, "Jira Cloud & Ecosystem Links")),
-                "Settings 'Jira Cloud & Ecosystem Links' heading missing");
+        assertTrue(UiHelper.isPresentFast(descriptor(SECTION_HEADING_EXACT, "Jira Cloud")),
+                "Settings 'Jira Cloud' heading missing (BT-40)");
         return true;
     }
 }

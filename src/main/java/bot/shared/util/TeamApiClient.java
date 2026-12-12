@@ -39,7 +39,12 @@ public record TeamApiClient() {
             String llmCmd,
             String llmModel,
             boolean jiraEnabled,
-            boolean jiraConfigured) {
+            boolean jiraConfigured,
+            boolean paused,
+            String pauseReason,
+            boolean errorBackoffEnabled,
+            int fleetConsecutiveErrors,
+            int pendingRetries) {
 
         public boolean isSandbox() {
 
@@ -296,6 +301,28 @@ public record TeamApiClient() {
         }
     }
 
+    public record PauseStateSnapshot(
+            boolean paused,
+            String reason,
+            String pausedAt,
+            int runningAgents) {
+    }
+
+    public record BackoffConfigSnapshot(
+            boolean enabled,
+            int baseSeconds,
+            double multiplier,
+            int maxSeconds,
+            int maxAutoRetries) {
+    }
+
+    public record BackoffStatusSnapshot(
+            BackoffConfigSnapshot config,
+            int fleetConsecutiveErrors,
+            String fleetCooldownUntil,
+            int pendingRetryCount) {
+    }
+
     public static HealthSnapshot fetchHealth() {
 
         return parseHealthSnapshot(getJson("/api/v1/health"));
@@ -308,6 +335,7 @@ public record TeamApiClient() {
 
     private static HealthSnapshot parseHealthSnapshot(final JsonNode root) {
 
+        final JsonNode eb = root.path("errorBackoff");
         return new HealthSnapshot(
                 root.path("status").asText(""),
                 root.path("instanceName").asText(""),
@@ -320,7 +348,12 @@ public record TeamApiClient() {
                 root.path("llmCmd").asText(""),
                 root.path("llmModel").asText(""),
                 root.path("jiraEnabled").asBoolean(true),
-                root.path("jiraConfigured").asBoolean(false)
+                root.path("jiraConfigured").asBoolean(false),
+                root.path("paused").asBoolean(false),
+                root.path("pauseReason").asText(""),
+                eb.path("enabled").asBoolean(false),
+                eb.path("fleetConsecutiveErrors").asInt(0),
+                eb.path("pendingRetries").asInt(0)
         );
     }
 
@@ -987,6 +1020,72 @@ public record TeamApiClient() {
                 n.path("autoSleepEnabled").asBoolean(false),
                 n.path("autoSleepThreshold").asInt(-1)
         );
+    }
+
+    public static PauseStateSnapshot fetchSystemPause() {
+
+        final JsonNode root = getJson("/api/v1/system/pause");
+        return new PauseStateSnapshot(
+                root.path("paused").asBoolean(false),
+                root.path("reason").asText(""),
+                root.path("pausedAt").isNull() ? "" : root.path("pausedAt").asText(""),
+                root.path("runningAgents").asInt(0)
+        );
+    }
+
+    public static ApiResult updateSystemPauseRaw(final Map<String, Object> payload) {
+
+        requireSandbox("POST /api/v1/system/pause");
+        return postJsonRaw("/api/v1/system/pause", payload);
+    }
+
+    public static ApiResult resumeSystem() {
+
+        requireSandbox("POST /api/v1/system/pause (resume)");
+        return postJsonRaw("/api/v1/system/pause", Map.of("paused", false));
+    }
+
+    public static BackoffStatusSnapshot fetchBackoffStatus() {
+
+        final JsonNode root = getJson("/api/v1/system/backoff");
+        final JsonNode cfg = root.path("config");
+        final JsonNode retries = root.path("pendingRetries");
+        return new BackoffStatusSnapshot(
+                new BackoffConfigSnapshot(
+                        cfg.path("enabled").asBoolean(false),
+                        cfg.path("baseSeconds").asInt(-1),
+                        cfg.path("multiplier").asDouble(-1.0),
+                        cfg.path("maxSeconds").asInt(-1),
+                        cfg.path("maxAutoRetries").asInt(-1)
+                ),
+                root.path("fleetConsecutiveErrors").asInt(0),
+                root.path("fleetCooldownUntil").isNull() ? "" : root.path("fleetCooldownUntil").asText(""),
+                retries.isArray() ? retries.size() : 0
+        );
+    }
+
+    public static ApiResult updateBackoffConfigRaw(final Map<String, Object> payload) {
+
+        requireSandbox("POST /api/v1/system/backoff/config");
+        return postJsonRaw("/api/v1/system/backoff/config", payload);
+    }
+
+    public static ApiResult resetBackoffRaw(final boolean cancelRetries) {
+
+        requireSandbox("POST /api/v1/system/backoff/reset");
+        return postJsonRaw("/api/v1/system/backoff/reset", Map.of("cancelRetries", cancelRetries));
+    }
+
+    public static ApiResult cancelAgentRetryRaw(final String workspace, final String role) {
+
+        requireSandbox("POST /api/v1/agents/{ws}/{role}/retry/cancel");
+        return postJsonRaw("/api/v1/agents/" + encodeSegment(workspace) + "/" + encodeSegment(role) + "/retry/cancel", null);
+    }
+
+    public static ApiResult retryAgentNowRaw(final String workspace, final String role) {
+
+        requireSandbox("POST /api/v1/agents/{ws}/{role}/retry/now");
+        return postJsonRaw("/api/v1/agents/" + encodeSegment(workspace) + "/" + encodeSegment(role) + "/retry/now", null);
     }
 
     private static void requireSandbox(final String operation) {

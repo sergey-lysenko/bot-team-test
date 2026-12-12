@@ -14,6 +14,7 @@ import java.util.List;
 import static bot.shared.Locators.BRAND_TITLE;
 import static bot.shared.Locators.DRAWER_THEME_FOOTER;
 import static bot.shared.Locators.NAVBAR_ANALYTICS_LINK;
+import static bot.shared.Locators.NAVBAR_BACKOFF_PILL;
 import static bot.shared.Locators.NAVBAR_BAR;
 import static bot.shared.Locators.NAVBAR_CLI_PILL;
 import static bot.shared.Locators.NAVBAR_INSTANCE_BADGE;
@@ -22,6 +23,7 @@ import static bot.shared.Locators.NAVBAR_METRICS_CPU;
 import static bot.shared.Locators.NAVBAR_METRICS_RAM;
 import static bot.shared.Locators.NAVBAR_METRICS_WIDGET;
 import static bot.shared.Locators.NAVBAR_MOBILE_TOGGLE;
+import static bot.shared.Locators.NAVBAR_PAUSE_BUTTON;
 import static bot.shared.Locators.NAVBAR_RIGHT;
 import static bot.shared.Locators.NAVBAR_RUNNING_PILL;
 import static bot.shared.Locators.NAVBAR_SELECT;
@@ -53,7 +55,12 @@ public class NavbarHealth extends Leaf {
     private String cliText = "";
     private String jiraText = "";
     private String runningText = "";
-    private String analyticsTarget = "";
+    private boolean analyticsLinkAbsent = false;
+    private boolean pauseBtnPresent = false;
+    private String pauseBtnText = "";
+    private TeamApiClient.PauseStateSnapshot pauseState;
+    private TeamApiClient.BackoffStatusSnapshot backoffStatus;
+    private boolean backoffPillDisplayed = false;
     private List<String> navbarOverflows = List.of();
     private boolean narrowViewport = false;
     private boolean mobileToggleVerified = false;
@@ -84,7 +91,12 @@ public class NavbarHealth extends Leaf {
         cliText = find(NAVBAR_CLI_PILL).getText().trim();
         jiraText = find(NAVBAR_JIRA_PILL).getText().trim();
         runningText = find(NAVBAR_RUNNING_PILL).getText().trim();
-        analyticsTarget = find(NAVBAR_ANALYTICS_LINK).getAttribute("target");
+        analyticsLinkAbsent = !UiHelper.isPresentFast(NAVBAR_ANALYTICS_LINK);
+        pauseBtnPresent = UiHelper.isPresentFast(NAVBAR_PAUSE_BUTTON);
+        pauseBtnText = pauseBtnPresent ? readTextSafe(NAVBAR_PAUSE_BUTTON) : "";
+        pauseState = TeamApiClient.fetchSystemPause();
+        backoffStatus = TeamApiClient.fetchBackoffStatus();
+        backoffPillDisplayed = UiHelper.isDisplayedFast(NAVBAR_BACKOFF_PILL);
         navbarOverflows = findNavbarRightEdgeOverflows();
 
         if (narrowViewport) {
@@ -168,7 +180,26 @@ public class NavbarHealth extends Leaf {
         assertEquals(expectedJira, jiraText, "Jira navbar pill mismatch against /api/v1/health");
         assertTrue("Idle".equals(runningText) || runningText.startsWith("Running:"),
                 "Unexpected running pill text: " + runningText);
-        assertEquals("_blank", analyticsTarget, "Analytics navbar link should open in a new tab");
+        assertTrue(analyticsLinkAbsent,
+                "BT-40 regression: Analytics navbar link must be removed");
+        assertTrue(pauseBtnPresent,
+                "BT-41 navbar global pause button (navbar-pause-btn) missing");
+        assertEquals(health.paused(), statusAlias.paused(),
+                "BT-41 /api/v1/status paused flag disagrees with /api/v1/health");
+        assertEquals(health.paused(), pauseState.paused(),
+                "BT-41 GET /api/v1/system/pause disagrees with /api/v1/health");
+        final String expectedPauseText = health.paused() ? "▶ Resume All" : "⏸ Pause All";
+        assertTrue(pauseBtnText.startsWith(expectedPauseText),
+                "BT-41 navbar-pause-btn label disagrees with /api/v1/system/pause: expected prefix '"
+                        + expectedPauseText + "', got '" + pauseBtnText + "'");
+        assertEquals(backoffStatus.config().enabled(), health.errorBackoffEnabled(),
+                "BT-42 /api/v1/health errorBackoff.enabled disagrees with /api/v1/system/backoff");
+        assertEquals(backoffStatus.fleetConsecutiveErrors(), health.fleetConsecutiveErrors(),
+                "BT-42 /api/v1/health fleetConsecutiveErrors disagrees with /api/v1/system/backoff");
+        if (backoffStatus.fleetConsecutiveErrors() == 0 && backoffStatus.pendingRetryCount() == 0) {
+            assertTrue(!backoffPillDisplayed,
+                    "BT-42 navbar-backoff-pill should stay hidden when consecutive errors & pending retries are 0");
+        }
         assertTrue(navbarOverflows.isEmpty(),
                 "BT-12 regression: navbar controls clip past viewport right edge: " + navbarOverflows);
         if (narrowViewport) {
@@ -222,7 +253,7 @@ public class NavbarHealth extends Leaf {
                             + "const bar = document.querySelector('.bt-navbar-bar');"
                             + "if (!bar || vw <= 0) return [];"
                             + "const out = [];"
-                            + "for (const el of bar.querySelectorAll('vaadin-select, .bt-pill, [data-testid=\"system-metrics-badge\"], [data-testid=\"navbar-mobile-toggle\"], .bt-brand')) {"
+                            + "for (const el of bar.querySelectorAll('vaadin-select, .bt-pill, [data-testid=\"system-metrics-badge\"], [data-testid=\"navbar-mobile-toggle\"], [data-testid=\"navbar-pause-btn\"], [data-testid=\"navbar-backoff-pill\"], .bt-brand')) {"
                             + "  const r = el.getBoundingClientRect();"
                             + "  if (r.width > 0 && r.height > 0 && r.right > vw + 1) {"
                             + "    out.push(el.tagName + '(' + (el.textContent || '').trim().slice(0, 20) + '): right=' + Math.round(r.right) + '>vw=' + vw);"

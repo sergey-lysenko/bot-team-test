@@ -9,6 +9,7 @@ import static bot.shared.Locators.SECTION_HEADING_EXACT;
 import static bot.shared.Locators.SETTINGS_BUSY_PREVIEW_BUTTON;
 import static bot.shared.Locators.SETTINGS_BUSY_SELECT;
 import static bot.shared.Locators.SETTINGS_PASSWORD_INPUT;
+import static bot.shared.Locators.SETTINGS_RUN_SETUP_WIZARD_BUTTON;
 import static bot.shared.Locators.SETTINGS_SAVE_BUTTON;
 import static bot.shared.Locators.SETTINGS_SELECT;
 import static bot.shared.Locators.SETTINGS_TEST_JIRA_BUTTON;
@@ -28,7 +29,9 @@ public class VerifyForm extends Leaf {
 
     private TeamApiClient.HealthSnapshot health;
     private boolean fieldsPresent = false;
+    private boolean analyticsRemoved = false;
     private boolean appearancePresent = false;
+    private boolean setupWizardLinkPresent = false;
     private String llmCmdValue = "";
     private String llmModelValue = "";
     private String passwordValue = "";
@@ -43,14 +46,16 @@ public class VerifyForm extends Leaf {
                 && UiHelper.isPresentFast(descriptor(SETTINGS_SELECT, "Mode"))
                 && UiHelper.isPresentFast(descriptor(SETTINGS_TEXT_FIELD, "Jira Cloud URL"))
                 && UiHelper.isPresentFast(descriptor(SETTINGS_TEXT_FIELD, "Jira Email / Username"))
-                && UiHelper.isPresentFast(descriptor(SETTINGS_TEXT_FIELD, "Bot Analytics URL"))
                 && UiHelper.isPresentFast(SETTINGS_PASSWORD_INPUT)
                 && UiHelper.isPresentFast(SETTINGS_SAVE_BUTTON)
                 && UiHelper.isPresentFast(SETTINGS_TEST_JIRA_BUTTON);
+        analyticsRemoved = !UiHelper.isPresentFast(descriptor(SETTINGS_TEXT_FIELD, "Bot Analytics URL"))
+                && !UiHelper.isPresentFast(descriptor(SECTION_HEADING_EXACT, "Jira Cloud & Ecosystem Links"));
         appearancePresent = UiHelper.isPresentFast(descriptor(SECTION_HEADING_EXACT, "Appearance & UI Theme"))
                 && UiHelper.isPresentFast(SETTINGS_THEME_SWITCHER)
                 && UiHelper.isPresentFast(SETTINGS_BUSY_SELECT)
                 && UiHelper.isPresentFast(SETTINGS_BUSY_PREVIEW_BUTTON);
+        setupWizardLinkPresent = UiHelper.isPresentFast(SETTINGS_RUN_SETUP_WIZARD_BUTTON);
 
         llmCmdValue = readInput(find(descriptor(SETTINGS_TEXT_INPUT, "LLM CLI Command")));
         llmModelValue = readInput(find(descriptor(SETTINGS_TEXT_INPUT, "Default Model")));
@@ -67,7 +72,9 @@ public class VerifyForm extends Leaf {
     public final boolean verify() throws SafeguardException {
 
         assertTrue(fieldsPresent, "Settings form missing expected fields or buttons");
+        assertTrue(analyticsRemoved, "BT-40 regression: Bot Analytics URL or old 'Jira Cloud & Ecosystem Links' heading still present");
         assertTrue(appearancePresent, "Settings Appearance & UI Theme controls (theme switcher / busy indicator) missing");
+        assertTrue(setupWizardLinkPresent, "BT-39 Settings '⚙ Run Setup Wizard' button missing");
         assertEquals(health.llmCmd(), llmCmdValue == null ? "" : llmCmdValue.trim(),
                 "Settings LLM CLI Command disagrees with /api/v1/health");
         assertEquals(health.llmModel(), llmModelValue == null ? "" : llmModelValue.trim(),

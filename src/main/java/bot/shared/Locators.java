@@ -42,6 +42,8 @@ public record Locators() {
     public static final String NAVBAR_JIRA_PILL = "Navbar Jira Pill";
     public static final String NAVBAR_RUNNING_PILL = "Navbar Running Pill";
     public static final String NAVBAR_ANALYTICS_LINK = "Navbar Analytics Link";
+    public static final String NAVBAR_PAUSE_BUTTON = "Navbar Pause Button";
+    public static final String NAVBAR_BACKOFF_PILL = "Navbar Backoff Pill";
     public static final String NAVBAR_MOBILE_TOGGLE = "Navbar Mobile Toggle";
     public static final String NAVBAR_BAR = "Navbar Bar";
     public static final String NAVBAR_RIGHT = "Navbar Right";
@@ -152,6 +154,8 @@ public record Locators() {
     public static final String MEETING_SHOW_ARCHIVED_CHECKBOX = "Meeting Show Archived Checkbox";
     public static final String MEETING_CHANNEL_SETTINGS_BUTTON = "Meeting Channel Settings Button";
     public static final String MEETING_CHANNEL_PAUSE_BANNER = "Meeting Channel Pause Banner";
+    public static final String MEETING_GLOBAL_PAUSE_BANNER = "Meeting Global Pause Banner";
+    public static final String MEETING_GLOBAL_RESUME_BUTTON = "Meeting Global Resume Button";
     public static final String MEETING_CHANNEL_ARCHIVED_BANNER = "Meeting Channel Archived Banner";
     public static final String MEETING_NEW_CHANNEL_MEMBERS = "Meeting New Channel Members";
     public static final String MEETING_NEW_CHANNEL_SLUG = "Meeting New Channel Slug";
@@ -259,6 +263,17 @@ public record Locators() {
     public static final String SETTINGS_AUTOSLEEP_ENABLED = "Settings Autosleep Enabled";
     public static final String SETTINGS_AUTOSLEEP_THRESHOLD_FIELD = "Settings Autosleep Threshold Field";
     public static final String SETTINGS_AUTOSLEEP_THRESHOLD_INPUT = "Settings Autosleep Threshold Input";
+    public static final String SETTINGS_PAUSE_STATUS = "Settings Pause Status";
+    public static final String SETTINGS_PAUSE_REASON_INPUT = "Settings Pause Reason Input";
+    public static final String SETTINGS_PAUSE_TOGGLE_BUTTON = "Settings Pause Toggle Button";
+    public static final String SETTINGS_BACKOFF_ENABLED = "Settings Backoff Enabled";
+    public static final String SETTINGS_BACKOFF_BASE_INPUT = "Settings Backoff Base Input";
+    public static final String SETTINGS_BACKOFF_MULTIPLIER = "Settings Backoff Multiplier";
+    public static final String SETTINGS_BACKOFF_MAX_INPUT = "Settings Backoff Max Input";
+    public static final String SETTINGS_BACKOFF_RETRIES_INPUT = "Settings Backoff Retries Input";
+    public static final String SETTINGS_BACKOFF_STATUS = "Settings Backoff Status";
+    public static final String SETTINGS_BACKOFF_RESET_BUTTON = "Settings Backoff Reset Button";
+    public static final String SETTINGS_RUN_SETUP_WIZARD_BUTTON = "Settings Run Setup Wizard Button";
 
     // Vaadin Grid Shadow Selectors
     public static final String GRID_HEADER_TR_CSS = "Grid Header Tr Css";

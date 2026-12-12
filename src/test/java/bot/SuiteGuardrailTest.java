@@ -377,9 +377,11 @@ class SuiteGuardrailTest {
     void ambientHelpersAndSandboxSafetyGuardsBehaveDeterministically() {
 
         final var sandboxHealth = new TeamApiClient.HealthSnapshot(
-                "ok", "DEV", "dev", 8090, 3, 6, 0, true, "agy", "gemini-4-neon", false, false);
+                "ok", "DEV", "dev", 8090, 3, 6, 0, true, "agy", "gemini-4-neon", false, false,
+                false, "", true, 0, 0);
         final var prodHealth = new TeamApiClient.HealthSnapshot(
-                "ok", "", "default", 8091, 7, 12, 0, true, "agy", "gemini-4-neon", true, true);
+                "ok", "", "default", 8091, 7, 12, 0, true, "agy", "gemini-4-neon", true, true,
+                false, "", true, 0, 0);
         assertTrue(sandboxHealth.isSandbox());
         assertFalse(prodHealth.isSandbox());
 

@@ -36,6 +36,8 @@ Navbar Cli Pill==//vaadin-app-layout//*[@slot='navbar']//span[contains(@class, '
 Navbar Jira Pill==//vaadin-app-layout//*[@slot='navbar']//span[contains(@class, 'bt-pill') and starts-with(normalize-space(.), 'Jira:')]
 Navbar Running Pill==//vaadin-app-layout//*[@slot='navbar']//span[contains(@class, 'bt-pill') and (normalize-space(.)='Idle' or starts-with(normalize-space(.), 'Running:'))]
 Navbar Analytics Link==//vaadin-app-layout//*[@slot='navbar']//a[contains(@class, 'bt-pill') and contains(normalize-space(.), 'Analytics')]
+Navbar Pause Button==//vaadin-button[@data-testid='navbar-pause-btn']
+Navbar Backoff Pill==//span[@data-testid='navbar-backoff-pill']
 Navbar Mobile Toggle==//vaadin-button[@data-testid='navbar-mobile-toggle']
 Navbar Bar==//vaadin-horizontal-layout[contains(@class, 'bt-navbar-bar')]
 Navbar Right==//vaadin-horizontal-layout[contains(@class, 'bt-navbar-right')]
@@ -146,6 +148,8 @@ Meeting New Channel Button==//vaadin-button[@data-testid='new-channel-btn']
 Meeting Show Archived Checkbox==//vaadin-checkbox[@data-testid='show-archived-channels']
 Meeting Channel Settings Button==//vaadin-button[@data-testid='channel-settings-btn']
 Meeting Channel Pause Banner==//div[@data-testid='channel-pause-banner']
+Meeting Global Pause Banner==//div[@data-testid='meeting-global-pause-banner']
+Meeting Global Resume Button==//vaadin-button[@data-testid='meeting-global-resume-btn']
 Meeting Channel Archived Banner==//div[@data-testid='channel-archived-banner']
 Meeting New Channel Members==//vaadin-checkbox-group[@data-testid='new-channel-members']
 Meeting New Channel Slug==//vaadin-text-field[@data-testid='new-channel-slug']//input
@@ -253,6 +257,17 @@ Settings Ambient Concurrent Input==//vaadin-integer-field[@data-testid='settings
 Settings Autosleep Enabled==//vaadin-checkbox[@data-testid='settings-autosleep-enabled']
 Settings Autosleep Threshold Field==//vaadin-integer-field[@data-testid='settings-autosleep-threshold']
 Settings Autosleep Threshold Input==//vaadin-integer-field[@data-testid='settings-autosleep-threshold']//input
+Settings Pause Status==//span[@data-testid='settings-pause-status']
+Settings Pause Reason Input==//vaadin-text-field[@data-testid='settings-pause-reason']//input
+Settings Pause Toggle Button==//vaadin-button[@data-testid='settings-pause-toggle-btn']
+Settings Backoff Enabled==//vaadin-checkbox[@data-testid='settings-backoff-enabled']
+Settings Backoff Base Input==//vaadin-integer-field[@data-testid='settings-backoff-base-sec']//input
+Settings Backoff Multiplier==//vaadin-select[@data-testid='settings-backoff-multiplier']
+Settings Backoff Max Input==//vaadin-integer-field[@data-testid='settings-backoff-max-sec']//input
+Settings Backoff Retries Input==//vaadin-integer-field[@data-testid='settings-backoff-max-retries']//input
+Settings Backoff Status==//span[@data-testid='settings-backoff-status']
+Settings Backoff Reset Button==//vaadin-button[@data-testid='settings-backoff-reset-btn']
+Settings Run Setup Wizard Button==//vaadin-button[@data-testid='settings-run-setup-wizard-btn']
 
 # Vaadin Grid Shadow Selectors
 Grid Header Tr Css==[id='header'] tr
