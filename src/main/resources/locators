@@ -258,6 +258,8 @@ Settings Ambient Concurrent Input==//vaadin-integer-field[@data-testid='settings
 Settings Autosleep Enabled==//vaadin-checkbox[@data-testid='settings-autosleep-enabled']
 Settings Autosleep Threshold Field==//vaadin-integer-field[@data-testid='settings-autosleep-threshold']
 Settings Autosleep Threshold Input==//vaadin-integer-field[@data-testid='settings-autosleep-threshold']//input
+Settings Autosleep SoftCap Field==//vaadin-integer-field[@data-testid='settings-autosleep-softcap']
+Settings Autosleep SoftCap Input==//vaadin-integer-field[@data-testid='settings-autosleep-softcap']//input
 Settings Pause Status==//span[@data-testid='settings-pause-status']
 Settings Pause Reason Input==//vaadin-text-field[@data-testid='settings-pause-reason']//input
 Settings Pause Toggle Button==//vaadin-button[@data-testid='settings-pause-toggle-btn']

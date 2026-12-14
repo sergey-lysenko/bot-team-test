@@ -264,6 +264,8 @@ public record Locators() {
     public static final String SETTINGS_AUTOSLEEP_ENABLED = "Settings Autosleep Enabled";
     public static final String SETTINGS_AUTOSLEEP_THRESHOLD_FIELD = "Settings Autosleep Threshold Field";
     public static final String SETTINGS_AUTOSLEEP_THRESHOLD_INPUT = "Settings Autosleep Threshold Input";
+    public static final String SETTINGS_AUTOSLEEP_SOFTCAP_FIELD = "Settings Autosleep SoftCap Field";
+    public static final String SETTINGS_AUTOSLEEP_SOFTCAP_INPUT = "Settings Autosleep SoftCap Input";
     public static final String SETTINGS_PAUSE_STATUS = "Settings Pause Status";
     public static final String SETTINGS_PAUSE_REASON_INPUT = "Settings Pause Reason Input";
     public static final String SETTINGS_PAUSE_TOGGLE_BUTTON = "Settings Pause Toggle Button";

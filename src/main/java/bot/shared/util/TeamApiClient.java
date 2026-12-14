@@ -294,7 +294,13 @@ public record TeamApiClient() {
     public record SleepinessOverview(
             boolean enabled,
             int threshold,
+            int contextSoftCapTokens,
             List<AgentSleepinessSnapshot> agents) {
+
+        public boolean supportsSoftCap() {
+
+            return contextSoftCapTokens >= 0;
+        }
 
         public AgentSleepinessSnapshot findAgent(final String agentId) {
 
@@ -1000,6 +1006,7 @@ public record TeamApiClient() {
         return new SleepinessOverview(
                 root.path("enabled").asBoolean(false),
                 root.path("threshold").asInt(-1),
+                root.has("contextSoftCapTokens") ? root.path("contextSoftCapTokens").asInt(-1) : -1,
                 List.copyOf(agents)
         );
     }

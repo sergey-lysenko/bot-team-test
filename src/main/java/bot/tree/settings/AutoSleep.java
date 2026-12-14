@@ -14,6 +14,8 @@ import java.util.Map;
 import static bot.shared.Locators.NOTIFICATION_TOAST;
 import static bot.shared.Locators.SECTION_HEADING_EXACT;
 import static bot.shared.Locators.SETTINGS_AUTOSLEEP_ENABLED;
+import static bot.shared.Locators.SETTINGS_AUTOSLEEP_SOFTCAP_FIELD;
+import static bot.shared.Locators.SETTINGS_AUTOSLEEP_SOFTCAP_INPUT;
 import static bot.shared.Locators.SETTINGS_AUTOSLEEP_THRESHOLD_FIELD;
 import static bot.shared.Locators.SETTINGS_AUTOSLEEP_THRESHOLD_INPUT;
 import static bot.shared.Locators.SETTINGS_SAVE_BUTTON;
@@ -41,6 +43,7 @@ public class AutoSleep extends Leaf {
     private boolean sectionAndControlsPresent = false;
     private boolean uiEnabled = false;
     private String uiThreshold = "";
+    private String uiSoftCap = "";
     private boolean fleetAgentsValid = false;
     private boolean perAgentEndpointVerified = false;
     private boolean unknownAgentRejected = false;
@@ -76,11 +79,17 @@ public class AutoSleep extends Leaf {
         sectionAndControlsPresent = UiHelper.isPresentFast(descriptor(SECTION_HEADING_EXACT, "Session Sleepiness & Auto-Sleep"))
                 && UiHelper.isPresentFast(SETTINGS_AUTOSLEEP_ENABLED)
                 && UiHelper.isPresentFast(SETTINGS_AUTOSLEEP_THRESHOLD_FIELD)
-                && UiHelper.isPresentFast(SETTINGS_AUTOSLEEP_THRESHOLD_INPUT);
+                && UiHelper.isPresentFast(SETTINGS_AUTOSLEEP_THRESHOLD_INPUT)
+                && (!initialOverview.supportsSoftCap()
+                        || (UiHelper.isPresentFast(SETTINGS_AUTOSLEEP_SOFTCAP_FIELD)
+                                && UiHelper.isPresentFast(SETTINGS_AUTOSLEEP_SOFTCAP_INPUT)));
 
         final WebElement enabledBox = find(SETTINGS_AUTOSLEEP_ENABLED);
         uiEnabled = isChecked(enabledBox);
         uiThreshold = safeTrim(readInput(find(SETTINGS_AUTOSLEEP_THRESHOLD_INPUT)));
+        uiSoftCap = initialOverview.supportsSoftCap()
+                ? safeTrim(readInput(find(SETTINGS_AUTOSLEEP_SOFTCAP_INPUT)))
+                : "";
 
         fleetAgentsValid = initialOverview.agents().size() == health.agents()
                 && initialOverview.agents().stream().allMatch(a ->
@@ -128,7 +137,9 @@ public class AutoSleep extends Leaf {
             return;
         }
         sandboxExercised = true;
-        sandboxDefaultsVerified = !initialOverview.enabled() && initialOverview.threshold() == 80;
+        sandboxDefaultsVerified = !initialOverview.enabled()
+                && initialOverview.threshold() == 80
+                && (!initialOverview.supportsSoftCap() || initialOverview.contextSoftCapTokens() == 220_000);
 
         try {
             // 1. Negative REST bounds (all-or-nothing: state must not mutate)
@@ -136,10 +147,16 @@ public class AutoSleep extends Leaf {
             final int c49 = TeamApiClient.updateSleepinessConfigRaw(Map.of("enabled", true, "threshold", 49)).statusCode();
             final int c96 = TeamApiClient.updateSleepinessConfigRaw(Map.of("enabled", true, "threshold", 96)).statusCode();
             final int c99 = TeamApiClient.updateSleepinessConfigRaw(Map.of("enabled", true, "threshold", 99)).statusCode();
+            final boolean badSoftCapOk = !initialOverview.supportsSoftCap()
+                    || (TeamApiClient.updateSleepinessConfigRaw(Map.of("contextSoftCapTokens", -1)).statusCode() == 400
+                            && TeamApiClient.updateSleepinessConfigRaw(Map.of("contextSoftCapTokens", 10_000)).statusCode() == 400
+                            && TeamApiClient.updateSleepinessConfigRaw(Map.of("contextSoftCapTokens", 2_000_000)).statusCode() == 400);
             final TeamApiClient.SleepinessOverview afterBad = TeamApiClient.fetchSleepinessOverview();
             negativeBoundsRejected = c40 == 400 && c49 == 400 && c96 == 400 && c99 == 400
+                    && badSoftCapOk
                     && afterBad.enabled() == initialOverview.enabled()
-                    && afterBad.threshold() == initialOverview.threshold();
+                    && afterBad.threshold() == initialOverview.threshold()
+                    && afterBad.contextSoftCapTokens() == initialOverview.contextSoftCapTokens();
 
             // 2. UI round-trip: toggle Auto-Sleep ON + set threshold to 77 (non-multiple-of-5) -> Save Settings
             mutatedConfig = true;
@@ -169,12 +186,14 @@ public class AutoSleep extends Leaf {
                     && afterSave.enabled() == !initialOverview.enabled()
                     && afterSave.threshold() == 77;
 
-            // 3. Verify /api/v1/config/yaml includes updated autoSleep section
+            // 3. Verify /api/v1/config/yaml includes updated autoSleep section (incl. BT-61 soft-cap)
             final TeamApiClient.ApiResult yamlRes = TeamApiClient.fetchConfigYamlRaw();
             final String yaml = yamlRes.body();
             yamlSyncVerified = yamlRes.statusCode() == 200
                     && yaml.contains("autoSleep:")
-                    && yaml.contains("threshold: 77");
+                    && yaml.contains("threshold: 77")
+                    && (!initialOverview.supportsSoftCap()
+                            || yaml.contains("contextSoftCapTokens: " + initialOverview.contextSoftCapTokens()));
 
             // 4. Restore UI controls back to initial sandbox defaults (OFF, 80) and Save Settings
             UiHelper.clickVisible(this, SETTINGS_AUTOSLEEP_ENABLED);
@@ -226,6 +245,10 @@ public class AutoSleep extends Leaf {
                 "Settings auto-sleep enabled checkbox disagrees with /api/v1/sleepiness");
         assertEquals(String.valueOf(initialOverview.threshold()), uiThreshold,
                 "Settings auto-sleep threshold field disagrees with /api/v1/sleepiness");
+        if (initialOverview.supportsSoftCap()) {
+            assertEquals(String.valueOf(initialOverview.contextSoftCapTokens()), uiSoftCap,
+                    "Settings auto-sleep context soft-cap field disagrees with /api/v1/sleepiness");
+        }
         assertTrue(fleetAgentsValid,
                 "GET /api/v1/sleepiness agents list disagrees with /api/v1/health or has out-of-range scores");
         assertTrue(perAgentEndpointVerified,
@@ -251,7 +274,14 @@ public class AutoSleep extends Leaf {
 
         if (mutatedConfig && null != initialOverview) {
             try {
-                TeamApiClient.updateSleepinessConfig(initialOverview.enabled(), initialOverview.threshold());
+                if (initialOverview.supportsSoftCap()) {
+                    TeamApiClient.updateSleepinessConfigRaw(Map.of(
+                            "enabled", initialOverview.enabled(),
+                            "threshold", initialOverview.threshold(),
+                            "contextSoftCapTokens", initialOverview.contextSoftCapTokens()));
+                } else {
+                    TeamApiClient.updateSleepinessConfig(initialOverview.enabled(), initialOverview.threshold());
+                }
                 mutatedConfig = false;
             } catch (final Exception ignored) {
                 // Best-effort cleanup
