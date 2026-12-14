@@ -92,13 +92,32 @@ public class AmbientCatchUp extends Leaf {
         sandboxExercised = true;
 
         try {
-            // 1. Enable ambient catch-ups via API and verify live @Push update on meeting-ambient-pill
+            // 1. Enable ambient catch-ups via API and verify live @Push update on meeting-ambient-pill (BT-14 + BT-59 modes)
             configMutated = true;
-            TeamApiClient.updateRoomCheckinsConfig(true, 30, 120, 300, "low", 1);
-            final String expectedActivePill = "👀 Ambient: 30\u2013120m";
-            UiHelper.waitUntil(this, Duration.ofSeconds(10), "meeting-ambient-pill to update live via @Push",
-                    () -> expectedActivePill.equals(readTextSafe(MEETING_AMBIENT_PILL)));
-            livePushPillUpdated = expectedActivePill.equals(readTextSafe(MEETING_AMBIENT_PILL));
+            if (initialOverview.supportsModes()) {
+                final TeamApiClient.CheckinOverview piggybackCfg =
+                        TeamApiClient.updateRoomCheckinsConfig(true, 30, 120, 300, "low", 1, "piggyback");
+                final String expectedPiggybackPill = expectedPillText(piggybackCfg);
+                UiHelper.waitUntil(this, Duration.ofSeconds(10), "meeting-ambient-pill to show piggyback via @Push",
+                        () -> expectedPiggybackPill.equals(readTextSafe(MEETING_AMBIENT_PILL)));
+                final boolean piggybackPillOk = expectedPiggybackPill.equals(readTextSafe(MEETING_AMBIENT_PILL));
+
+                final TeamApiClient.CheckinOverview triageCfg =
+                        TeamApiClient.updateRoomCheckinsConfig(true, 30, 120, 300, "low", 1, "triage");
+                final String expectedTriagePill = expectedPillText(triageCfg);
+                UiHelper.waitUntil(this, Duration.ofSeconds(10), "meeting-ambient-pill to show triage via @Push",
+                        () -> expectedTriagePill.equals(readTextSafe(MEETING_AMBIENT_PILL)));
+                livePushPillUpdated = piggybackPillOk && expectedTriagePill.equals(readTextSafe(MEETING_AMBIENT_PILL));
+
+                // Restore piggyback mode before dry-run/watermark verification
+                TeamApiClient.updateRoomCheckinsConfig(true, 30, 120, 300, "low", 1, "piggyback");
+            } else {
+                TeamApiClient.updateRoomCheckinsConfig(true, 30, 120, 300, "low", 1);
+                final String expectedActivePill = "👀 Ambient: 30\u2013120m";
+                UiHelper.waitUntil(this, Duration.ofSeconds(10), "meeting-ambient-pill to update live via @Push",
+                        () -> expectedActivePill.equals(readTextSafe(MEETING_AMBIENT_PILL)));
+                livePushPillUpdated = expectedActivePill.equals(readTextSafe(MEETING_AMBIENT_PILL));
+            }
 
             // 2. Per-agent toggle roundtrip exercising multi-word role slug resolution (multi-role-lab/qa-lead)
             final String turingLoc = descriptor(MEETING_ROSTER_ITEM_BY_AGENT, MULTI_WORD_AGENT_ID);
@@ -137,14 +156,19 @@ public class AmbientCatchUp extends Leaf {
 
             final TeamApiClient.ApiResult dryRunRes = TeamApiClient.triggerAgentCheckinRaw(TARGET_WS, TARGET_ROLE, true);
             final TeamApiClient.TriggerSnapshot dryRun = TeamApiClient.parseTriggerSnapshot(dryRunRes.json());
+            final boolean previewValid = initialOverview.supportsModes()
+                    ? (dryRun.promptPreview().startsWith("[AMBIENT ROOM CATCH-UP")
+                            && (dryRun.promptPreview().contains("cockpit-room show")
+                                    || dryRun.promptPreview().contains("NO_ACTION")))
+                    : (dryRun.promptPreview().startsWith("[AMBIENT ROOM CATCH-UP #general]")
+                            && dryRun.promptPreview().contains("NO_ACTION"));
             dryRunVerified = dryRunRes.statusCode() == 200
                     && dryRun.dryRun()
                     && TARGET_AGENT_ID.equals(dryRun.agentId())
                     && "DRY_RUN".equals(dryRun.outcome())
                     && dryRun.unreadCount() >= 1
                     && dryRun.runId().isBlank()
-                    && dryRun.promptPreview().startsWith("[AMBIENT ROOM CATCH-UP #general]")
-                    && dryRun.promptPreview().contains("NO_ACTION")
+                    && previewValid
                     && dryRun.promptPreview().contains(probeMarker)
                     && !dryRun.nextCheckAt().isBlank();
 
@@ -218,7 +242,8 @@ public class AmbientCatchUp extends Leaf {
                         initialOverview.maxMinutes(),
                         initialOverview.maxQuietMinutes(),
                         initialOverview.effort(),
-                        initialOverview.maxConcurrent());
+                        initialOverview.maxConcurrent(),
+                        initialOverview.mode());
             } catch (final Exception ignored) {
                 // Best-effort restore
             }
@@ -259,6 +284,12 @@ public class AmbientCatchUp extends Leaf {
 
         if (null == overview || !overview.enabled()) {
             return "👀 Ambient: off";
+        }
+        if ("piggyback".equalsIgnoreCase(overview.mode())) {
+            return "👀 Ambient: piggyback";
+        }
+        if ("triage".equalsIgnoreCase(overview.mode())) {
+            return "👀 Ambient: triage " + overview.minMinutes() + "\u2013" + overview.maxMinutes() + "m";
         }
         return "👀 Ambient: " + overview.minMinutes() + "\u2013" + overview.maxMinutes() + "m";
     }

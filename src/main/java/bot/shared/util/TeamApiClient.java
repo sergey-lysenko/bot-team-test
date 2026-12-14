@@ -101,7 +101,13 @@ public record TeamApiClient() {
             String effort,
             int maxConcurrent,
             int activeAmbientRuns,
+            String mode,
             List<AgentCheckinSnapshot> agents) {
+
+        public boolean supportsModes() {
+
+            return null != mode && !mode.isBlank();
+        }
 
         public AgentCheckinSnapshot findAgent(final String agentId) {
 
@@ -419,6 +425,18 @@ public record TeamApiClient() {
             final String effort,
             final int maxConcurrent) {
 
+        return updateRoomCheckinsConfig(enabled, minMinutes, maxMinutes, maxQuietMinutes, effort, maxConcurrent, null);
+    }
+
+    public static CheckinOverview updateRoomCheckinsConfig(
+            final boolean enabled,
+            final int minMinutes,
+            final int maxMinutes,
+            final int maxQuietMinutes,
+            final String effort,
+            final int maxConcurrent,
+            final String mode) {
+
         final Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("enabled", enabled);
         payload.put("minMinutes", minMinutes);
@@ -426,6 +444,9 @@ public record TeamApiClient() {
         payload.put("maxQuietMinutes", maxQuietMinutes);
         payload.put("effort", effort);
         payload.put("maxConcurrent", maxConcurrent);
+        if (null != mode && !mode.isBlank()) {
+            payload.put("mode", mode);
+        }
         final ApiResult res = updateRoomCheckinsConfigRaw(payload);
         if (!res.is2xx()) {
             throw new IllegalStateException("POST /api/v1/room/checkins/config failed with HTTP "
@@ -1115,6 +1136,7 @@ public record TeamApiClient() {
                 root.path("effort").asText(""),
                 root.path("maxConcurrent").asInt(-1),
                 root.path("activeAmbientRuns").asInt(-1),
+                root.path("mode").asText(""),
                 List.copyOf(agents)
         );
     }

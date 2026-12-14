@@ -397,10 +397,14 @@ class SuiteGuardrailTest {
         assertFalse(singleWs.isNoJira());
         assertFalse(singleWs.isCrossProjectJira());
 
-        final var paused = new TeamApiClient.CheckinOverview(false, 45, 180, 360, "low", 1, 0, List.of());
-        final var active = new TeamApiClient.CheckinOverview(true, 30, 120, 300, "low", 1, 0, List.of());
+        final var paused = new TeamApiClient.CheckinOverview(false, 45, 180, 360, "low", 1, 0, "piggyback", List.of());
+        final var legacyActive = new TeamApiClient.CheckinOverview(true, 30, 120, 300, "low", 1, 0, "", List.of());
+        final var piggyback = new TeamApiClient.CheckinOverview(true, 30, 120, 300, "low", 1, 0, "piggyback", List.of());
+        final var triage = new TeamApiClient.CheckinOverview(true, 30, 120, 300, "low", 1, 0, "triage", List.of());
         assertEquals("👀 Ambient: off", AmbientCatchUp.expectedPillText(paused));
-        assertEquals("👀 Ambient: 30\u2013120m", AmbientCatchUp.expectedPillText(active));
+        assertEquals("👀 Ambient: 30\u2013120m", AmbientCatchUp.expectedPillText(legacyActive));
+        assertEquals("👀 Ambient: piggyback", AmbientCatchUp.expectedPillText(piggyback));
+        assertEquals("👀 Ambient: triage 30\u2013120m", AmbientCatchUp.expectedPillText(triage));
     }
 
     @Test

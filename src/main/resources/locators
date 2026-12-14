@@ -249,6 +249,7 @@ Settings Theme Switcher==//*[@data-testid='settings-theme-switcher']
 Settings Busy Select==//*[@data-testid='settings-busy-indicator-select']
 Settings Busy Preview Button==//*[@data-testid='settings-busy-preview-btn']
 Settings Ambient Enabled==//vaadin-checkbox[@data-testid='settings-ambient-enabled']
+Settings Ambient Mode==//vaadin-select[@data-testid='settings-ambient-mode']
 Settings Ambient Min Input==//vaadin-integer-field[@data-testid='settings-ambient-min-min']//input
 Settings Ambient Max Input==//vaadin-integer-field[@data-testid='settings-ambient-max-min']//input
 Settings Ambient Quiet Input==//vaadin-integer-field[@data-testid='settings-ambient-quiet-max']//input

@@ -17,6 +17,7 @@ import static bot.shared.Locators.SETTINGS_AMBIENT_EFFORT;
 import static bot.shared.Locators.SETTINGS_AMBIENT_ENABLED;
 import static bot.shared.Locators.SETTINGS_AMBIENT_MAX_INPUT;
 import static bot.shared.Locators.SETTINGS_AMBIENT_MIN_INPUT;
+import static bot.shared.Locators.SETTINGS_AMBIENT_MODE;
 import static bot.shared.Locators.SETTINGS_AMBIENT_QUIET_INPUT;
 import static bot.shared.util.UiHelper.descriptor;
 import static works.lysenko.util.func.core.Assertions.assertEquals;
@@ -39,6 +40,7 @@ public class AmbientCheckins extends Leaf {
     private String uiMax = "";
     private String uiQuiet = "";
     private String uiEffort = "";
+    private String uiMode = "";
     private String uiConcurrent = "";
     private boolean agentsValid = false;
 
@@ -59,6 +61,7 @@ public class AmbientCheckins extends Leaf {
 
         headingAndControlsPresent = UiHelper.isPresentFast(descriptor(SECTION_HEADING_EXACT, "Ambient Meeting Room Catch-Ups"))
                 && UiHelper.isPresentFast(SETTINGS_AMBIENT_ENABLED)
+                && (!initialOverview.supportsModes() || UiHelper.isPresentFast(SETTINGS_AMBIENT_MODE))
                 && UiHelper.isPresentFast(SETTINGS_AMBIENT_MIN_INPUT)
                 && UiHelper.isPresentFast(SETTINGS_AMBIENT_MAX_INPUT)
                 && UiHelper.isPresentFast(SETTINGS_AMBIENT_QUIET_INPUT)
@@ -67,6 +70,7 @@ public class AmbientCheckins extends Leaf {
 
         final WebElement enabledBox = find(SETTINGS_AMBIENT_ENABLED);
         uiEnabled = "true".equalsIgnoreCase(String.valueOf(enabledBox.getDomProperty("checked")));
+        uiMode = initialOverview.supportsModes() ? readSelectLabel(find(SETTINGS_AMBIENT_MODE)) : "";
         uiMin = safeTrim(readInput(find(SETTINGS_AMBIENT_MIN_INPUT)));
         uiMax = safeTrim(readInput(find(SETTINGS_AMBIENT_MAX_INPUT)));
         uiQuiet = safeTrim(readInput(find(SETTINGS_AMBIENT_QUIET_INPUT)));
@@ -92,17 +96,25 @@ public class AmbientCheckins extends Leaf {
                         Map.of("effort", "turbo"));
                 final TeamApiClient.ApiResult badConc = TeamApiClient.updateRoomCheckinsConfigRaw(
                         Map.of("maxConcurrent", 9));
+                final boolean badModeOk = !initialOverview.supportsModes()
+                        || TeamApiClient.updateRoomCheckinsConfigRaw(Map.of("mode", "invalid-mode")).statusCode() == 400;
                 invalidBoundsRejected = badRange.statusCode() == 400
                         && badQuiet.statusCode() == 400
                         && badEffort.statusCode() == 400
-                        && badConc.statusCode() == 400;
+                        && badConc.statusCode() == 400
+                        && badModeOk;
 
                 mutatedConfig = true;
                 final boolean targetEnabled = !initialOverview.enabled();
+                final String targetMode = initialOverview.supportsModes()
+                        ? ("triage".equalsIgnoreCase(initialOverview.mode()) ? "piggyback" : "triage")
+                        : null;
                 final TeamApiClient.CheckinOverview updated = TeamApiClient.updateRoomCheckinsConfig(
-                        targetEnabled, 30, 90, 240, "medium", 2);
+                        targetEnabled, 30, 90, 240, "medium", 2, targetMode);
                 final TeamApiClient.CheckinOverview reloaded = TeamApiClient.fetchRoomCheckins();
 
+                final boolean modeRoundtripOk = !initialOverview.supportsModes()
+                        || (targetMode.equalsIgnoreCase(updated.mode()) && targetMode.equalsIgnoreCase(reloaded.mode()));
                 configRoundtripVerified = updated.enabled() == targetEnabled
                         && updated.minMinutes() == 30
                         && updated.maxMinutes() == 90
@@ -114,7 +126,8 @@ public class AmbientCheckins extends Leaf {
                         && reloaded.maxMinutes() == 90
                         && reloaded.maxQuietMinutes() == 240
                         && "medium".equals(reloaded.effort())
-                        && reloaded.maxConcurrent() == 2;
+                        && reloaded.maxConcurrent() == 2
+                        && modeRoundtripOk;
             } finally {
                 restoreConfig();
             }
@@ -138,6 +151,9 @@ public class AmbientCheckins extends Leaf {
                 restore.put("maxQuietMinutes", initialOverview.maxQuietMinutes());
                 restore.put("effort", initialOverview.effort());
                 restore.put("maxConcurrent", initialOverview.maxConcurrent());
+                if (initialOverview.supportsModes()) {
+                    restore.put("mode", initialOverview.mode());
+                }
                 TeamApiClient.updateRoomCheckinsConfigRaw(restore);
             } catch (final Exception ignored) {
                 // Best-effort restore
@@ -166,6 +182,11 @@ public class AmbientCheckins extends Leaf {
                 "Settings ambient quiet backoff ceiling disagrees with /api/v1/room/checkins");
         assertEquals(initialOverview.effort(), uiEffort,
                 "Settings ambient effort select disagrees with /api/v1/room/checkins");
+        if (initialOverview.supportsModes()) {
+            assertTrue(uiMode.toLowerCase().startsWith(initialOverview.mode().toLowerCase()),
+                    "Settings ambient mode select ('" + uiMode + "') disagrees with /api/v1/room/checkins mode='"
+                            + initialOverview.mode() + "'");
+        }
         assertEquals(String.valueOf(initialOverview.maxConcurrent()), uiConcurrent,
                 "Settings ambient max concurrent field disagrees with /api/v1/room/checkins");
         assertTrue(agentsValid,

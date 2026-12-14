@@ -255,6 +255,7 @@ public record Locators() {
     public static final String SETTINGS_BUSY_SELECT = "Settings Busy Select";
     public static final String SETTINGS_BUSY_PREVIEW_BUTTON = "Settings Busy Preview Button";
     public static final String SETTINGS_AMBIENT_ENABLED = "Settings Ambient Enabled";
+    public static final String SETTINGS_AMBIENT_MODE = "Settings Ambient Mode";
     public static final String SETTINGS_AMBIENT_MIN_INPUT = "Settings Ambient Min Input";
     public static final String SETTINGS_AMBIENT_MAX_INPUT = "Settings Ambient Max Input";
     public static final String SETTINGS_AMBIENT_QUIET_INPUT = "Settings Ambient Quiet Input";
