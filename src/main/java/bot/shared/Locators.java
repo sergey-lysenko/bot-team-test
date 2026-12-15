@@ -128,6 +128,11 @@ public record Locators() {
     public static final String MEETING_SELECT_NONE_BUTTON = "Meeting Select None Button";
     public static final String MEETING_PUSH_PILL = "Meeting Push Pill";
     public static final String MEETING_AMBIENT_PILL = "Meeting Ambient Pill";
+    public static final String MEETING_VIEW_MODE_TOGGLE = "Meeting View Mode Toggle";
+    public static final String MEETING_VIEW_FULL_BUTTON = "Meeting View Full Button";
+    public static final String MEETING_VIEW_SUBJECTS_BUTTON = "Meeting View Subjects Button";
+    public static final String MEETING_SUBJECT_ROW = "Meeting Subject Row";
+    public static final String MEETING_SUBJECT_HIT = "Meeting Subject Hit";
     public static final String MEETING_MSG_COUNT_PILL = "Meeting Msg Count Pill";
     public static final String MEETING_CHAT_LOG = "Meeting Chat Log";
     public static final String MEETING_CHAT_LOG_TESTID = "Meeting Chat Log TestId";

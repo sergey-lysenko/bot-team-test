@@ -207,9 +207,15 @@ public class PdfAttachments extends Leaf {
             final String pdfBrokenImgLoc = descriptor(MEETING_CHAT_ATTACHMENT_IMAGE, pdfUrl);
             final String pngImgLoc = descriptor(MEETING_CHAT_ATTACHMENT_IMAGE, pngPath);
 
-            UiHelper.waitUntil(this, Duration.ofSeconds(12), "Sent PDF pill and PNG image to render in Meeting Room chat",
+            UiHelper.waitUntil(this, Duration.ofSeconds(12), "Sent PDF pill and PNG image to mount in Meeting Room chat",
                     () -> findAll(MEETING_ATTACH_CHIP, Duration.ZERO).isEmpty()
-                            && UiHelper.isDisplayedFast(pdfLinkLoc)
+                            && UiHelper.isPresentFast(pdfLinkLoc)
+                            && UiHelper.isPresentFast(pngImgLoc));
+            // On 768x1024 narrow viewports after clicking a lower channel item, a single newly posted message
+            // can render above the sticky navbar clip boundary; scroll it into view before checking isDisplayed().
+            UiHelper.scrollIntoView(UiHelper.findRaw(this, pdfLinkLoc));
+            UiHelper.waitUntil(this, Duration.ofSeconds(8), "Sent PDF pill and PNG image to render in Meeting Room chat",
+                    () -> UiHelper.isDisplayedFast(pdfLinkLoc)
                             && UiHelper.isDisplayedFast(pngImgLoc)
                             && readNaturalWidth(UiHelper.findRaw(this, pngImgLoc)) > 0);
 
