@@ -11,9 +11,12 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * HTTP client for Bot Team {@code /api/v1/*} endpoints, enabling backend-to-UI "Trust &amp; Verify"
@@ -1114,6 +1117,106 @@ public record TeamApiClient() {
 
         requireSandbox("POST /api/v1/agents/{ws}/{role}/retry/now");
         return postJsonRaw("/api/v1/agents/" + encodeSegment(workspace) + "/" + encodeSegment(role) + "/retry/now", null);
+    }
+
+    private static final Set<String> FORBIDDEN_DIAGNOSTIC_KEYS = Set.of(
+            "secret", "token", "password", "passwd", "apikey", "api_key",
+            "authorization", "cookie", "credential", "privatekey", "private_key",
+            "memory", "memories", "dotenv"
+    );
+
+    public static ApiResult fetchFederationPeersRaw() {
+
+        return getRaw("/api/v1/federation/peers");
+    }
+
+    public static ApiResult fetchFederationOutboxRaw() {
+
+        return getRaw("/api/v1/federation/outbox");
+    }
+
+    public static ApiResult fetchFederationBridgesRaw() {
+
+        return getRaw("/api/v1/federation/bridges");
+    }
+
+    public static ApiResult fetchFederationPingUnsignedRaw() {
+
+        return getRaw("/api/v1/federation/ping");
+    }
+
+    public static ApiResult fetchDiagnosticsStatusRaw() {
+
+        return getRaw("/api/v1/diagnostics/status");
+    }
+
+    public static List<String> findForbiddenDiagnosticKeys(final JsonNode root) {
+
+        final List<String> hits = new ArrayList<>();
+        collectForbiddenKeys(root, "", hits);
+        return List.copyOf(hits);
+    }
+
+    private static void collectForbiddenKeys(final JsonNode node, final String path, final List<String> hits) {
+
+        if (null == node || node.isNull()) {
+            return;
+        }
+        if (node.isObject()) {
+            final Iterator<Map.Entry<String, JsonNode>> fields = node.fields();
+            while (fields.hasNext()) {
+                final Map.Entry<String, JsonNode> entry = fields.next();
+                final String key = entry.getKey() == null ? "" : entry.getKey();
+                final String lower = key.toLowerCase(Locale.ROOT);
+                final String childPath = path.isEmpty() ? key : (path + "." + key);
+                for (final String forbidden : FORBIDDEN_DIAGNOSTIC_KEYS) {
+                    if (lower.contains(forbidden)) {
+                        hits.add(childPath);
+                        break;
+                    }
+                }
+                collectForbiddenKeys(entry.getValue(), childPath, hits);
+            }
+        } else if (node.isArray()) {
+            for (int i = 0; i < node.size(); i++) {
+                collectForbiddenKeys(node.get(i), path + "[" + i + "]", hits);
+            }
+        }
+    }
+
+    public static ApiResult postRoomMessageWithNotifyNoDispatch(
+            final String room,
+            final String senderAgentId,
+            final String text,
+            final List<String> notify) {
+
+        requireSandbox("POST /api/v1/room/messages (notify, dispatch=false)");
+        final Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("room", (null == room || room.isBlank()) ? "general" : room.trim());
+        payload.put("text", text);
+        payload.put("senderAgentId", null == senderAgentId ? "" : senderAgentId);
+        payload.put("sender", "");
+        payload.put("notify", null == notify ? List.of() : notify);
+        payload.put("dispatch", false);
+        return postJsonRaw("/api/v1/room/messages", payload);
+    }
+
+    public static ApiResult resumeRoomRaw(final String roomId, final boolean wakePending) {
+
+        requireSandbox("POST /api/v1/rooms/{id}/resume");
+        return postJsonRaw("/api/v1/rooms/" + encodeSegment(roomId) + "/resume",
+                Map.of("wakePending", wakePending));
+    }
+
+    public static ApiResult bindFederationBridgeRaw(
+            final String roomId, final String peerId, final String bridgeKey) {
+
+        requireSandbox("POST /api/v1/federation/bridges");
+        final Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("roomId", null == roomId ? "" : roomId);
+        payload.put("peerId", null == peerId ? "" : peerId);
+        payload.put("bridgeKey", null == bridgeKey ? "" : bridgeKey);
+        return postJsonRaw("/api/v1/federation/bridges", payload);
     }
 
     private static void requireSandbox(final String operation) {

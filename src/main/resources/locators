@@ -133,9 +133,15 @@ Meeting Chat Log TestId==//div[@data-testid='meeting-chat-log']
 Meeting Message Card==//div[contains(@class, 'bt-chat-log')]//div[contains(concat(' ', normalize-space(@class), ' '), ' bt-msg ')]
 Meeting Message Header==//div[contains(@class, 'bt-chat-log')]//div[contains(concat(' ', normalize-space(@class), ' '), ' bt-msg ')]/vaadin-horizontal-layout/span | //div[contains(@class, 'bt-chat-log')]//div[contains(concat(' ', normalize-space(@class), ' '), ' bt-msg ')]/span
 Meeting Wake Tooltip==//div[contains(@class, 'bt-chat-log')]//div[contains(concat(' ', normalize-space(@class), ' '), ' bt-msg ')]//vaadin-tooltip
+Meeting Wake Button==//div[@data-testid='meeting-chat-log']//vaadin-button[contains(normalize-space(.), 'Wake')]
+Meeting Fed Origin Badge==//div[@data-testid='meeting-chat-log']//span[@data-testid='fed-origin-badge']
+Meeting Fed Wake Button==//div[@data-testid='meeting-chat-log']//vaadin-button[@data-testid='fed-wake-btn']
+Meeting Fed Outbox Badge==//div[@data-testid='meeting-chat-log']//span[@data-testid='fed-outbox-badge']
+Meeting Channel Bridge Badge==//div[@data-testid='channel-item' and @data-room-id='%s']//span[contains(@class, 'bt-fed-origin')]
 Meeting Notify Bar==//span[contains(@class, 'bt-notify-bar')]
 Meeting Composer Input==//div[contains(@class, 'bt-meeting-chat-col')]//vaadin-text-area//textarea
 Meeting Attach Button==//div[contains(@class, 'bt-meeting-chat-col')]//vaadin-button[@data-testid='attach-image-btn']
+Meeting Attach Status Button==//div[contains(@class, 'bt-meeting-chat-col')]//vaadin-button[@data-testid='attach-status-btn']
 Meeting Attach File Input==//div[contains(@class, 'bt-meeting-chat-col')]//input[@data-testid='image-file-input']
 Meeting Attach Tray==//div[contains(@class, 'bt-meeting-chat-col')]//div[@data-testid='image-attach-tray']
 Meeting Attach Chip==//div[contains(@class, 'bt-meeting-chat-col')]//div[@data-testid='attach-chip']
@@ -153,15 +159,21 @@ Meeting New Channel Button==//vaadin-button[@data-testid='new-channel-btn']
 Meeting Show Archived Checkbox==//vaadin-checkbox[@data-testid='show-archived-channels']
 Meeting Channel Settings Button==//vaadin-button[@data-testid='channel-settings-btn']
 Meeting Channel Pause Banner==//div[@data-testid='channel-pause-banner']
+Meeting Channel Resume Wake Button==//vaadin-button[@data-testid='channel-resume-wake-btn']
+Meeting Channel Resume Button==//vaadin-button[@data-testid='channel-resume-btn']
 Meeting Global Pause Banner==//div[@data-testid='meeting-global-pause-banner']
 Meeting Global Resume Button==//vaadin-button[@data-testid='meeting-global-resume-btn']
 Meeting Channel Archived Banner==//div[@data-testid='channel-archived-banner']
+Meeting Channel Reopen Button==//vaadin-button[@data-testid='channel-reopen-btn']
 Meeting New Channel Members==//vaadin-checkbox-group[@data-testid='new-channel-members']
 Meeting New Channel Slug==//vaadin-text-field[@data-testid='new-channel-slug']//input
 Meeting New Channel Title==//vaadin-text-field[@data-testid='new-channel-title']//input
 Meeting New Channel Purpose==//vaadin-text-field[@data-testid='new-channel-purpose']//input
 Meeting New Channel Hops==//vaadin-integer-field[@data-testid='new-channel-hops']//input
 Meeting Edit Channel Hops==//vaadin-integer-field[@data-testid='edit-channel-hops']//input
+Meeting Edit Channel Reset Hops==//vaadin-button[@data-testid='edit-channel-reset-hops']
+Meeting Archive Channel Button==//vaadin-button[@data-testid='archive-channel-btn']
+Meeting Edit Channel Save Button==//vaadin-button[@data-testid='edit-channel-save']
 Meeting Pane Bar==//div[@data-testid='meeting-pane-bar']
 Meeting Pane All==//vaadin-button[@data-testid='meeting-pane-all']
 Meeting Pane Chat==//vaadin-button[@data-testid='meeting-pane-chat']
@@ -194,6 +206,24 @@ Export Config Copy Prompts==//vaadin-checkbox[@data-testid='export-config-copy-p
 Export Config Submit Button==//vaadin-button[@data-testid='export-config-submit-btn']
 Sync Config Button==//vaadin-button[@data-testid='sync-config-btn']
 Export Config Yaml Preview==//vaadin-dialog-overlay[@opened]//vaadin-text-area//textarea
+Team Fed Ops Section==//div[@data-testid='federation-ops-section']
+Team Fed Ops Grids==//div[@data-testid='federation-ops-section']//vaadin-grid
+Team Fed Peers Count Pill==//span[@data-testid='fed-peers-count-pill']
+Team Fed Pending Pill==//span[@data-testid='fed-outbox-pending-pill']
+Team Fed Failed Pill==//span[@data-testid='fed-outbox-failed-pill']
+Team Fed Delivered Pill==//span[@data-testid='fed-outbox-delivered-pill']
+Team Fed Test All Button==//vaadin-button[@data-testid='fed-test-all-btn']
+Team Fed Drain Button==//vaadin-button[@data-testid='fed-outbox-drain-btn']
+Team Fed Retry Failed Button==//vaadin-button[@data-testid='fed-outbox-retry-btn']
+Team Fed Clear Failed Button==//vaadin-button[@data-testid='fed-outbox-clear-failed-btn']
+Team Fed Peers List==//div[@data-testid='fed-peers-list']
+Team Fed Peers Empty==//div[@data-testid='fed-peers-empty']
+Team Fed Peer Card==//div[@data-testid='fed-peer-card']
+Team Fed Peer Status Chip==//span[@data-testid='fed-peer-status-chip']
+Team Fed Test Peer Button==//vaadin-button[@data-testid='fed-test-peer-btn']
+Team Fed Outbox List==//div[@data-testid='fed-outbox-list']
+Team Fed Outbox Row==//div[@data-testid='fed-outbox-row']
+Team Fed Outbox Item Retry Button==//vaadin-button[@data-testid='fed-outbox-item-retry-btn']
 
 # Session Archive View
 Archive Summary Pill==//span[@data-testid='archive-summary-pill']

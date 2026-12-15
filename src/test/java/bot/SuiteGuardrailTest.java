@@ -10,7 +10,9 @@ import bot.shared.util.TeamDataValidator;
 import bot.shared.util.ViewportHelper;
 import bot.shared.util.VisualHelper;
 import bot.tree.meetingRoom.AmbientCatchUp;
+import bot.tree.teamAdmin.FederationOps;
 import bot.tree.workspace.NavbarHealth;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.apache.commons.math3.fraction.Fraction;
 import org.junit.jupiter.api.Test;
 import works.lysenko.util.apis.grid.q._Quota;
@@ -405,6 +407,25 @@ class SuiteGuardrailTest {
         assertEquals("👀 Ambient: 30\u2013120m", AmbientCatchUp.expectedPillText(legacyActive));
         assertEquals("👀 Ambient: piggyback", AmbientCatchUp.expectedPillText(piggyback));
         assertEquals("👀 Ambient: triage 30\u2013120m", AmbientCatchUp.expectedPillText(triage));
+    }
+
+    @Test
+    void federationOpsAndDiagnosticSecretHelpersBehaveDeterministically() throws Exception {
+
+        assertEquals("0 peers", FederationOps.expectedPeersPillText(0));
+        assertEquals("1 peer", FederationOps.expectedPeersPillText(1));
+        assertEquals("3 peers", FederationOps.expectedPeersPillText(3));
+
+        final ObjectMapper mapper = new ObjectMapper();
+        final var clean = mapper.readTree("{\"schema\":\"bot-team-diagnostics-v1\",\"health\":{\"status\":\"ok\",\"port\":8090},\"configStatus\":{\"workspaceCount\":4}}");
+        assertEquals(List.of(), TeamApiClient.findForbiddenDiagnosticKeys(clean));
+
+        final var leaky = mapper.readTree("{\"health\":{\"api_key\":\"x\"},\"nested\":[{\"peerSecret\":\"y\",\"memories\":\"z\"}]}");
+        final List<String> hits = TeamApiClient.findForbiddenDiagnosticKeys(leaky);
+        assertEquals(3, hits.size(), "Expected 3 forbidden diagnostic keys, got: " + hits);
+        assertTrue(hits.contains("health.api_key"));
+        assertTrue(hits.contains("nested[0].peerSecret"));
+        assertTrue(hits.contains("nested[0].memories"));
     }
 
     @Test
