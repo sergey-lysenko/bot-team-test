@@ -68,6 +68,12 @@ public record Locators() {
     public static final String PDF_LIGHTBOX_CLOSE_BUTTON = "Pdf Lightbox Close Button";
     public static final String IMAGE_LIGHTBOX = "Image Lightbox";
     public static final String IMAGE_LIGHTBOX_CLOSE_BUTTON = "Image Lightbox Close Button";
+    public static final String FILE_PREVIEW_LIGHTBOX = "File Preview Lightbox";
+    public static final String FILE_PREVIEW_CODE = "File Preview Code";
+    public static final String FILE_PREVIEW_HIGHLIGHTED_LINE = "File Preview Highlighted Line";
+    public static final String FILE_PREVIEW_META = "File Preview Meta";
+    public static final String FILE_PREVIEW_ERROR = "File Preview Error";
+    public static final String FILE_PREVIEW_CLOSE_BUTTON = "File Preview Close Button";
 
     // Workspace View & Agent Panels
     public static final String JIRA_COLUMN = "Jira Column";
@@ -156,6 +162,9 @@ public record Locators() {
     public static final String MEETING_ATTACH_REMOVE_BUTTON = "Meeting Attach Remove Button";
     public static final String MEETING_CHAT_ATTACHMENT_LINK = "Meeting Chat Attachment Link";
     public static final String MEETING_CHAT_ATTACHMENT_IMAGE = "Meeting Chat Attachment Image";
+    public static final String MEETING_CHAT_PREVIEW_LINK = "Meeting Chat Preview Link";
+    public static final String MEETING_CHAT_TOOL_QUOTE = "Meeting Chat Tool Quote";
+    public static final String MEETING_CHAT_TOOL_PREVIEW_LINK = "Meeting Chat Tool Preview Link";
     public static final String MEETING_SEND_BUTTON = "Meeting Send Button";
     public static final String MEETING_CLEAR_BUTTON = "Meeting Clear Button";
     public static final String MEETING_CHANNEL_LIST = "Meeting Channel List";

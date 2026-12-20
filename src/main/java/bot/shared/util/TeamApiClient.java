@@ -996,6 +996,68 @@ public record TeamApiClient() {
         return getRaw("/api/print/room/" + encodeSegment(roomId));
     }
 
+    public static BinaryApiResult fetchFilePreviewRaw(
+            final String path,
+            final String agentId,
+            final String workspaceId,
+            final Integer startLine,
+            final Integer endLine,
+            final boolean exact) {
+
+        final StringBuilder qs = new StringBuilder("/api/v1/files/preview?path=").append(encodeQuery(path));
+        if (null != agentId && !agentId.isBlank()) {
+            qs.append("&agent=").append(encodeQuery(agentId));
+        }
+        if (null != workspaceId && !workspaceId.isBlank()) {
+            qs.append("&workspace=").append(encodeQuery(workspaceId));
+        }
+        if (null != startLine && startLine > 0) {
+            qs.append("&startLine=").append(startLine);
+        }
+        if (null != endLine && endLine > 0) {
+            qs.append("&endLine=").append(endLine);
+        }
+        if (exact) {
+            qs.append("&exact=true");
+        }
+        return getBinaryRaw(qs.toString());
+    }
+
+    public static BinaryApiResult fetchFilePreviewRawMedia(
+            final String path, final String agentId, final String workspaceId) {
+
+        final StringBuilder qs = new StringBuilder("/api/v1/files/preview/raw?path=").append(encodeQuery(path));
+        if (null != agentId && !agentId.isBlank()) {
+            qs.append("&agent=").append(encodeQuery(agentId));
+        }
+        if (null != workspaceId && !workspaceId.isBlank()) {
+            qs.append("&workspace=").append(encodeQuery(workspaceId));
+        }
+        return getBinaryRaw(qs.toString());
+    }
+
+    private static BinaryApiResult getBinaryRaw(final String path) {
+
+        final String url = UiHelper.baseUrl() + path;
+        try {
+            final HttpRequest req = HttpRequest.newBuilder()
+                    .uri(URI.create(url))
+                    .timeout(Duration.ofSeconds(15))
+                    .header("Accept", "application/json, */*")
+                    .GET()
+                    .build();
+            final HttpResponse<byte[]> resp = HTTP.send(req, HttpResponse.BodyHandlers.ofByteArray());
+            return new BinaryApiResult(
+                    resp.statusCode(),
+                    null == resp.body() ? new byte[0] : resp.body(),
+                    resp.headers().map());
+        } catch (final RuntimeException ex) {
+            throw ex;
+        } catch (final Exception ex) {
+            throw new IllegalStateException("Failed to GET " + url + ": " + ex.getMessage(), ex);
+        }
+    }
+
     public static SleepinessOverview fetchSleepinessOverview() {
 
         final JsonNode root = getJson("/api/v1/sleepiness");
