@@ -291,18 +291,25 @@ public record TeamApiClient() {
             int unconsolidatedScore,
             int frictionScore,
             boolean autoSleepEnabled,
-            int autoSleepThreshold) {
+            int autoSleepThreshold,
+            int autoSleepTicketSwitchSoftCapTokens) {
     }
 
     public record SleepinessOverview(
             boolean enabled,
             int threshold,
             int contextSoftCapTokens,
+            int ticketSwitchSoftCapTokens,
             List<AgentSleepinessSnapshot> agents) {
 
         public boolean supportsSoftCap() {
 
             return contextSoftCapTokens >= 0;
+        }
+
+        public boolean supportsTicketSwitchCap() {
+
+            return ticketSwitchSoftCapTokens >= 0;
         }
 
         public AgentSleepinessSnapshot findAgent(final String agentId) {
@@ -1072,6 +1079,7 @@ public record TeamApiClient() {
                 root.path("enabled").asBoolean(false),
                 root.path("threshold").asInt(-1),
                 root.has("contextSoftCapTokens") ? root.path("contextSoftCapTokens").asInt(-1) : -1,
+                root.has("ticketSwitchSoftCapTokens") ? root.path("ticketSwitchSoftCapTokens").asInt(-1) : -1,
                 List.copyOf(agents)
         );
     }
@@ -1111,7 +1119,8 @@ public record TeamApiClient() {
                 n.path("unconsolidatedScore").asInt(-1),
                 n.path("frictionScore").asInt(-1),
                 n.path("autoSleepEnabled").asBoolean(false),
-                n.path("autoSleepThreshold").asInt(-1)
+                n.path("autoSleepThreshold").asInt(-1),
+                n.has("autoSleepTicketSwitchSoftCapTokens") ? n.path("autoSleepTicketSwitchSoftCapTokens").asInt(-1) : -1
         );
     }
 

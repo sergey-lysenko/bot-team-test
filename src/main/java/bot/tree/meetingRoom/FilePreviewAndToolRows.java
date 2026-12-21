@@ -228,9 +228,19 @@ public class FilePreviewAndToolRows extends Leaf {
                     () -> UiHelper.isDisplayedFast(FILE_PREVIEW_LIGHTBOX)
                             && findAll(FILE_PREVIEW_HIGHLIGHTED_LINE, Duration.ZERO).size() == 2);
             final WebElement closeBtn = UiHelper.findRaw(this, FILE_PREVIEW_CLOSE_BUTTON);
+            focusElement(closeBtn);
             closeBtn.sendKeys(Keys.ESCAPE);
-            UiHelper.waitUntil(this, Duration.ofSeconds(5), "Tool-call file preview lightbox to close on Escape",
-                    () -> !UiHelper.isPresentFast(FILE_PREVIEW_LIGHTBOX));
+            UiHelper.waitUntil(this, Duration.ofSeconds(8), "Tool-call file preview lightbox to close on Escape", () -> {
+                if (!UiHelper.isPresentFast(FILE_PREVIEW_LIGHTBOX)) {
+                    return true;
+                }
+                if (UiHelper.isPresentFast(FILE_PREVIEW_CLOSE_BUTTON)) {
+                    final WebElement btn = UiHelper.findRaw(this, FILE_PREVIEW_CLOSE_BUTTON);
+                    focusElement(btn);
+                    btn.sendKeys(Keys.ESCAPE);
+                }
+                return !UiHelper.isPresentFast(FILE_PREVIEW_LIGHTBOX);
+            });
             toolCallFileLinkLightboxOk = !UiHelper.isPresentFast(FILE_PREVIEW_LIGHTBOX)
                     && urlBefore.equals(UiHelper.currentUrl());
 
@@ -424,6 +434,13 @@ public class FilePreviewAndToolRows extends Leaf {
         final WebElement el = UiHelper.findRaw(this, MEETING_HEADER);
         UiHelper.scrollIntoView(el);
         return el.getText().trim();
+    }
+
+    private static void focusElement(final WebElement el) {
+
+        if (null != el && null != Base.exec && Base.exec.wd() instanceof final JavascriptExecutor js) {
+            js.executeScript("arguments[0].focus();", el);
+        }
     }
 
     private static String extractRepoLeaf(final String cwd) {

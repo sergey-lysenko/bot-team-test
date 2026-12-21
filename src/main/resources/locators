@@ -304,6 +304,8 @@ Settings Autosleep Threshold Field==//vaadin-integer-field[@data-testid='setting
 Settings Autosleep Threshold Input==//vaadin-integer-field[@data-testid='settings-autosleep-threshold']//input
 Settings Autosleep SoftCap Field==//vaadin-integer-field[@data-testid='settings-autosleep-softcap']
 Settings Autosleep SoftCap Input==//vaadin-integer-field[@data-testid='settings-autosleep-softcap']//input
+Settings Autosleep TicketSwitch Field==//vaadin-integer-field[@data-testid='settings-autosleep-ticket-switch-cap']
+Settings Autosleep TicketSwitch Input==//vaadin-integer-field[@data-testid='settings-autosleep-ticket-switch-cap']//input
 Settings Pause Status==//span[@data-testid='settings-pause-status']
 Settings Pause Reason Input==//vaadin-text-field[@data-testid='settings-pause-reason']//input
 Settings Pause Toggle Button==//vaadin-button[@data-testid='settings-pause-toggle-btn']

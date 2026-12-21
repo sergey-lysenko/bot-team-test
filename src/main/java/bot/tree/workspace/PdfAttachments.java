@@ -88,7 +88,10 @@ public class PdfAttachments extends Leaf {
 
         UiHelper.dismissOverlays(this);
         UiHelper.waitUntil(this, Duration.ofSeconds(8), "Agent attach controls to initialize",
-                () -> UiHelper.isDisplayedFast(AGENT_ATTACH_BUTTON) && UiHelper.isPresentFast(AGENT_ATTACH_FILE_INPUT));
+                () -> UiHelper.isPresentFast(AGENT_ATTACH_BUTTON) && UiHelper.isPresentFast(AGENT_ATTACH_FILE_INPUT));
+        UiHelper.scrollIntoView(UiHelper.findRaw(this, AGENT_ATTACH_BUTTON));
+        UiHelper.waitUntil(this, Duration.ofSeconds(5), "Agent attach button to become visible after scroll",
+                () -> UiHelper.isDisplayedFast(AGENT_ATTACH_BUTTON));
 
         attachControlsPresent = UiHelper.isDisplayedFast(AGENT_ATTACH_BUTTON)
                 && UiHelper.isPresentFast(AGENT_ATTACH_FILE_INPUT);
