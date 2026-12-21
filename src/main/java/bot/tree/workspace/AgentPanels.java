@@ -15,8 +15,11 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
+import static bot.shared.Locators.AGENT_AUDIT_DIRTY_BUTTON;
 import static bot.shared.Locators.AGENT_CHIP;
 import static bot.shared.Locators.AGENT_COMPOSER_INPUT;
+import static bot.shared.Locators.AGENT_GIT_DRIFT_PILL;
+import static bot.shared.Locators.AGENT_GIT_STATUS;
 import static bot.shared.Locators.AGENT_PANEL;
 import static bot.shared.Locators.AGENT_REPO_LABEL;
 import static bot.shared.Locators.AGENT_SEND_BUTTON;
@@ -48,6 +51,8 @@ public class AgentPanels extends Leaf {
     private boolean controlsPresent = false;
     private boolean sleepinessBadgesVerified = false;
     private String sleepinessDiagnostic = "";
+    private boolean gitStatusBarsVerified = true;
+    private String gitStatusDiagnostic = "";
     private boolean chipPrefilled = true;
     private int composerHeightAfterChipPx = 0;
     private double composerFontSizePx = 0.0;
@@ -65,6 +70,8 @@ public class AgentPanels extends Leaf {
         controlsPresent = false;
         sleepinessBadgesVerified = false;
         sleepinessDiagnostic = "";
+        gitStatusBarsVerified = true;
+        gitStatusDiagnostic = "";
         chipPrefilled = true;
         composerHeightAfterChipPx = 0;
         composerFontSizePx = 0.0;
@@ -89,6 +96,7 @@ public class AgentPanels extends Leaf {
                 && UiHelper.isPresentFast(AGENT_COMPOSER_INPUT);
 
         verifySleepinessBadges();
+        verifyGitStatusBars();
 
         if (UiHelper.isPresentFast(AGENT_CHIP)) {
             UiHelper.clickVisible(this, AGENT_CHIP);
@@ -184,6 +192,8 @@ public class AgentPanels extends Leaf {
         assertTrue(controlsPresent, "AgentPanel missing expected status/sleepiness/git/Sleep/Wake Fresh/composer controls");
         assertTrue(sleepinessBadgesVerified,
                 "BT-37 AgentPanel sleepiness badge check failed: " + sleepinessDiagnostic);
+        assertTrue(gitStatusBarsVerified,
+                "BT-70 AgentPanel git status / drift guardrail check failed: " + gitStatusDiagnostic);
         assertTrue(chipPrefilled, "Clicking quick-prompt chip did not prefill agent composer textarea");
         assertTrue(composerHeightAfterChipPx > 0 && composerHeightAfterChipPx <= MAX_COMPOSER_HEIGHT_PX,
                 "BT-12 regression: Agent composer textarea stretched to " + composerHeightAfterChipPx + "px after chip click");
@@ -277,6 +287,87 @@ public class AgentPanels extends Leaf {
         }
         sleepinessDiagnostic = String.join("; ", problems);
         sleepinessBadgesVerified = problems.isEmpty();
+    }
+
+    private void verifyGitStatusBars() {
+
+        final List<WebElement> gitLabels = findAll(AGENT_GIT_STATUS, Duration.ZERO);
+        if (gitLabels.isEmpty()) {
+            // Backward compatibility with pre-BT-70 instances
+            gitStatusBarsVerified = true;
+            gitStatusDiagnostic = "";
+            return;
+        }
+        final List<String> problems = new ArrayList<>();
+        if (gitLabels.size() != panelCount) {
+            problems.add("gitStatusCount=" + gitLabels.size() + " != panelCount=" + panelCount);
+        }
+        final String currentWsId = TeamDataValidator.extractWorkspaceIdFromUrl(UiHelper.currentUrl());
+        final List<TeamApiClient.WorkspaceSummary> workspaces = TeamApiClient.fetchWorkspaces();
+        List<TeamApiClient.AgentSummary> wsAgents = List.of();
+        for (final TeamApiClient.WorkspaceSummary ws : workspaces) {
+            if (ws.id().equalsIgnoreCase(currentWsId)) {
+                wsAgents = ws.agents();
+                break;
+            }
+        }
+        final int vw = ViewportHelper.currentInnerWidth();
+        for (int i = 0; i < gitLabels.size(); i++) {
+            final WebElement label = gitLabels.get(i);
+            UiHelper.scrollIntoView(label);
+            final String gitRepoAttr = label.getAttribute("data-git-repo");
+            final String changedAttr = label.getAttribute("data-changed-files");
+            final String driftAttr = label.getAttribute("data-drift-warning");
+            final String threshAttr = label.getAttribute("data-drift-threshold");
+            if (null == gitRepoAttr || null == changedAttr || null == driftAttr || null == threshAttr) {
+                problems.add("gitStatus[" + i + "] missing BT-70 data attributes");
+                continue;
+            }
+            if (i < wsAgents.size()) {
+                final String aid = wsAgents.get(i).id();
+                final int slash = aid.indexOf('/');
+                if (slash > 0) {
+                    final TeamApiClient.ApiResult res = TeamApiClient.fetchAgentRepoRaw(
+                            aid.substring(0, slash), aid.substring(slash + 1));
+                    if (res.statusCode() == 200) {
+                        final TeamApiClient.AgentRepoSnapshot snap = TeamApiClient.parseAgentRepo(res.json());
+                        if (!String.valueOf(snap.gitRepo()).equals(gitRepoAttr)
+                                || !String.valueOf(snap.changedFiles()).equals(changedAttr)
+                                || !String.valueOf(snap.driftWarning()).equals(driftAttr)
+                                || !String.valueOf(snap.driftWarningThreshold()).equals(threshAttr)) {
+                            problems.add("gitStatus[" + i + "] DOM(" + gitRepoAttr + "," + changedAttr + ","
+                                    + driftAttr + "," + threshAttr + ") disagrees with REST(" + snap + ")");
+                        }
+                    }
+                }
+            }
+            if (vw > 0 && label.isDisplayed()) {
+                final double rightEdge = readRightEdgePx(label);
+                if (rightEdge > vw + 1.5) {
+                    problems.add("gitStatus[" + i + "] overflows viewport (" + rightEdge + " > " + vw + ")");
+                }
+            }
+        }
+        for (final WebElement pill : findAll(AGENT_GIT_DRIFT_PILL, Duration.ZERO)) {
+            if (pill.isDisplayed() && vw > 0) {
+                UiHelper.scrollIntoView(pill);
+                final double rightEdge = readRightEdgePx(pill);
+                if (rightEdge > vw + 1.5) {
+                    problems.add("driftPill overflows viewport (" + rightEdge + " > " + vw + ")");
+                }
+            }
+        }
+        for (final WebElement btn : findAll(AGENT_AUDIT_DIRTY_BUTTON, Duration.ZERO)) {
+            if (btn.isDisplayed() && vw > 0) {
+                UiHelper.scrollIntoView(btn);
+                final double rightEdge = readRightEdgePx(btn);
+                if (rightEdge > vw + 1.5) {
+                    problems.add("auditDirtyBtn overflows viewport (" + rightEdge + " > " + vw + ")");
+                }
+            }
+        }
+        gitStatusDiagnostic = String.join("; ", problems);
+        gitStatusBarsVerified = problems.isEmpty();
     }
 
     private static double readRightEdgePx(final WebElement el) {

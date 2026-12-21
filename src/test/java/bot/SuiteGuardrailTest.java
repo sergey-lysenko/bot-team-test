@@ -426,6 +426,20 @@ class SuiteGuardrailTest {
         assertTrue(hits.contains("health.api_key"));
         assertTrue(hits.contains("nested[0].peerSecret"));
         assertTrue(hits.contains("nested[0].memories"));
+
+        final var gitCfg = TeamApiClient.parseGitConfig(mapper.readTree("{\"driftWarningThreshold\":15}"));
+        assertEquals(15, gitCfg.driftWarningThreshold());
+        final var repoSnap = TeamApiClient.parseAgentRepo(mapper.readTree(
+                "{\"exists\":true,\"gitRepo\":true,\"resolvedPath\":\"/tmp/r\",\"branch\":\"main\","
+                        + "\"changedFiles\":15,\"modifiedFiles\":7,\"untrackedFiles\":8,"
+                        + "\"driftWarningThreshold\":15,\"driftWarning\":true}"));
+        assertTrue(repoSnap.exists());
+        assertTrue(repoSnap.gitRepo());
+        assertEquals(15, repoSnap.changedFiles());
+        assertEquals(7, repoSnap.modifiedFiles());
+        assertEquals(8, repoSnap.untrackedFiles());
+        assertEquals(15, repoSnap.driftWarningThreshold());
+        assertTrue(repoSnap.driftWarning());
     }
 
     @Test

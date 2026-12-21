@@ -90,6 +90,10 @@ Agent Composer Input==(//div[contains(@class, 'bt-col') and .//vaadin-combo-box]
 Agent Status Pill==//div[contains(@class, 'bt-col') and .//vaadin-combo-box]//span[contains(@class, 'bt-pill') and (normalize-space(.)='Awake' or starts-with(normalize-space(.), 'Running'))]
 Agent Sleepiness Badge==//div[contains(@class, 'bt-col') and .//vaadin-combo-box]//span[@data-testid='agent-sleepiness-badge']
 Agent Repo Label==//div[contains(@class, 'bt-col') and .//vaadin-combo-box]//span[contains(@class, 'bt-mono')]
+Agent Git Status Bar==//div[contains(@class, 'bt-col') and .//vaadin-combo-box]//vaadin-horizontal-layout[@data-testid='agent-git-status-bar']
+Agent Git Status==//div[contains(@class, 'bt-col') and .//vaadin-combo-box]//span[@data-testid='agent-git-status']
+Agent Git Drift Pill==//div[contains(@class, 'bt-col') and .//vaadin-combo-box]//span[@data-testid='agent-git-drift-pill']
+Agent Audit Dirty Button==//div[contains(@class, 'bt-col') and .//vaadin-combo-box]//vaadin-button[@data-testid='agent-audit-dirty-btn']
 Agent Sleep Button==//div[contains(@class, 'bt-col') and .//vaadin-combo-box]//vaadin-button[contains(normalize-space(.), 'Sleep')]
 Agent Wake Fresh Button==//div[contains(@class, 'bt-col') and .//vaadin-combo-box]//vaadin-button[contains(normalize-space(.), 'Wake Fresh')]
 Agent Send Button==//div[contains(@class, 'bt-col') and .//vaadin-combo-box]//vaadin-button[@data-testid='agent-send-btn']
@@ -306,6 +310,8 @@ Settings Autosleep SoftCap Field==//vaadin-integer-field[@data-testid='settings-
 Settings Autosleep SoftCap Input==//vaadin-integer-field[@data-testid='settings-autosleep-softcap']//input
 Settings Autosleep TicketSwitch Field==//vaadin-integer-field[@data-testid='settings-autosleep-ticket-switch-cap']
 Settings Autosleep TicketSwitch Input==//vaadin-integer-field[@data-testid='settings-autosleep-ticket-switch-cap']//input
+Settings Git Drift Field==//vaadin-integer-field[@data-testid='settings-git-drift-threshold']
+Settings Git Drift Input==//vaadin-integer-field[@data-testid='settings-git-drift-threshold']//input
 Settings Pause Status==//span[@data-testid='settings-pause-status']
 Settings Pause Reason Input==//vaadin-text-field[@data-testid='settings-pause-reason']//input
 Settings Pause Toggle Button==//vaadin-button[@data-testid='settings-pause-toggle-btn']

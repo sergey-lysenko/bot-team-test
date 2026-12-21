@@ -345,6 +345,21 @@ public record TeamApiClient() {
             int pendingRetryCount) {
     }
 
+    public record GitConfigSnapshot(int driftWarningThreshold) {
+    }
+
+    public record AgentRepoSnapshot(
+            boolean exists,
+            boolean gitRepo,
+            String resolvedPath,
+            String branch,
+            int changedFiles,
+            int modifiedFiles,
+            int untrackedFiles,
+            int driftWarningThreshold,
+            boolean driftWarning) {
+    }
+
     public static HealthSnapshot fetchHealth() {
 
         return parseHealthSnapshot(getJson("/api/v1/health"));
@@ -836,6 +851,57 @@ public record TeamApiClient() {
         payload.put("execModeOverride", null == execModeOverride ? "plan" : execModeOverride);
         payload.put("createdBy", null == createdBy ? "user" : createdBy);
         return postJsonRaw("/api/v1/personas/spawn", payload);
+    }
+
+    public static ApiResult spawnEphemeralPersonaRaw(final Map<String, Object> payload) {
+
+        requireSandbox("POST /api/v1/personas/spawn");
+        return postJsonRaw("/api/v1/personas/spawn", payload);
+    }
+
+    public static ApiResult fetchGitConfigRaw() {
+
+        return getRaw("/api/v1/git/config");
+    }
+
+    public static GitConfigSnapshot parseGitConfig(final JsonNode root) {
+
+        return new GitConfigSnapshot(root == null ? -1 : root.path("driftWarningThreshold").asInt(-1));
+    }
+
+    public static ApiResult updateGitConfigRaw(final Map<String, Object> payload) {
+
+        requireSandbox("POST /api/v1/git/config");
+        return postJsonRaw("/api/v1/git/config", payload);
+    }
+
+    public static ApiResult fetchAgentRepoRaw(final String workspace, final String role) {
+
+        return getRaw("/api/v1/agents/" + encodeSegment(workspace) + "/" + encodeSegment(role) + "/repo");
+    }
+
+    public static AgentRepoSnapshot parseAgentRepo(final JsonNode root) {
+
+        if (null == root) {
+            return new AgentRepoSnapshot(false, false, "", "", 0, 0, 0, -1, false);
+        }
+        return new AgentRepoSnapshot(
+                root.path("exists").asBoolean(false),
+                root.path("gitRepo").asBoolean(false),
+                root.path("resolvedPath").asText(""),
+                root.path("branch").asText(""),
+                root.path("changedFiles").asInt(0),
+                root.path("modifiedFiles").asInt(0),
+                root.path("untrackedFiles").asInt(0),
+                root.path("driftWarningThreshold").asInt(-1),
+                root.path("driftWarning").asBoolean(false)
+        );
+    }
+
+    public static ApiResult auditAgentDirtyTreeRaw(final String workspace, final String role) {
+
+        requireSandbox("POST /api/v1/agents/{ws}/{role}/repo/audit");
+        return postJsonRaw("/api/v1/agents/" + encodeSegment(workspace) + "/" + encodeSegment(role) + "/repo/audit", null);
     }
 
     public static ApiResult retirePersonaRaw(
