@@ -292,7 +292,9 @@ public record TeamApiClient() {
             int frictionScore,
             boolean autoSleepEnabled,
             int autoSleepThreshold,
-            int autoSleepTicketSwitchSoftCapTokens) {
+            int autoSleepTicketSwitchSoftCapTokens,
+            int autoSleepGraceSeconds,
+            boolean hasPendingAutoSleep) {
     }
 
     public record SleepinessOverview(
@@ -300,6 +302,8 @@ public record TeamApiClient() {
             int threshold,
             int contextSoftCapTokens,
             int ticketSwitchSoftCapTokens,
+            int graceSeconds,
+            int pendingAutoSleepCount,
             List<AgentSleepinessSnapshot> agents) {
 
         public boolean supportsSoftCap() {
@@ -310,6 +314,11 @@ public record TeamApiClient() {
         public boolean supportsTicketSwitchCap() {
 
             return ticketSwitchSoftCapTokens >= 0;
+        }
+
+        public boolean supportsGraceSeconds() {
+
+            return graceSeconds >= 0;
         }
 
         public AgentSleepinessSnapshot findAgent(final String agentId) {
@@ -1146,6 +1155,8 @@ public record TeamApiClient() {
                 root.path("threshold").asInt(-1),
                 root.has("contextSoftCapTokens") ? root.path("contextSoftCapTokens").asInt(-1) : -1,
                 root.has("ticketSwitchSoftCapTokens") ? root.path("ticketSwitchSoftCapTokens").asInt(-1) : -1,
+                root.has("graceSeconds") ? root.path("graceSeconds").asInt(-1) : -1,
+                root.path("pendingAutoSleep").isArray() ? root.path("pendingAutoSleep").size() : 0,
                 List.copyOf(agents)
         );
     }
@@ -1153,6 +1164,36 @@ public record TeamApiClient() {
     public static ApiResult fetchAgentSleepinessRaw(final String workspace, final String role) {
 
         return getRaw("/api/v1/agents/" + encodeSegment(workspace) + "/" + encodeSegment(role) + "/sleepiness");
+    }
+
+    public static ApiResult holdPendingAutoSleepRaw(final String workspace, final String role, final boolean held) {
+
+        requireSandbox("POST /api/v1/agents/{ws}/{role}/auto-sleep/hold");
+        return postJsonRaw(
+                "/api/v1/agents/" + encodeSegment(workspace) + "/" + encodeSegment(role) + "/auto-sleep/hold",
+                Map.of("held", held));
+    }
+
+    public static ApiResult commitPendingAutoSleepRaw(
+            final String workspace, final String role, final String additionalPrompt) {
+
+        requireSandbox("POST /api/v1/agents/{ws}/{role}/auto-sleep/commit");
+        final Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("additionalPrompt", null == additionalPrompt ? "" : additionalPrompt);
+        return postJsonRaw(
+                "/api/v1/agents/" + encodeSegment(workspace) + "/" + encodeSegment(role) + "/auto-sleep/commit",
+                payload);
+    }
+
+    public static ApiResult cancelPendingAutoSleepRaw(
+            final String workspace, final String role, final String prompt) {
+
+        requireSandbox("POST /api/v1/agents/{ws}/{role}/auto-sleep/cancel");
+        final Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("prompt", null == prompt ? "" : prompt);
+        return postJsonRaw(
+                "/api/v1/agents/" + encodeSegment(workspace) + "/" + encodeSegment(role) + "/auto-sleep/cancel",
+                payload);
     }
 
     public static ApiResult updateSleepinessConfigRaw(final Map<String, Object> payload) {
@@ -1174,6 +1215,7 @@ public record TeamApiClient() {
 
     public static AgentSleepinessSnapshot parseAgentSleepiness(final JsonNode n) {
 
+        final JsonNode pendingNode = n.path("pendingAutoSleep");
         return new AgentSleepinessSnapshot(
                 n.path("agentId").asText(""),
                 n.path("sessionId").asText(""),
@@ -1186,7 +1228,9 @@ public record TeamApiClient() {
                 n.path("frictionScore").asInt(-1),
                 n.path("autoSleepEnabled").asBoolean(false),
                 n.path("autoSleepThreshold").asInt(-1),
-                n.has("autoSleepTicketSwitchSoftCapTokens") ? n.path("autoSleepTicketSwitchSoftCapTokens").asInt(-1) : -1
+                n.has("autoSleepTicketSwitchSoftCapTokens") ? n.path("autoSleepTicketSwitchSoftCapTokens").asInt(-1) : -1,
+                n.has("autoSleepGraceSeconds") ? n.path("autoSleepGraceSeconds").asInt(-1) : -1,
+                !pendingNode.isMissingNode() && !pendingNode.isNull()
         );
     }
 

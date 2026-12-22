@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Set;
 
 import static bot.shared.Locators.AGENT_AUDIT_DIRTY_BUTTON;
+import static bot.shared.Locators.AGENT_AUTOSLEEP_COUNTDOWN;
 import static bot.shared.Locators.AGENT_CHIP;
 import static bot.shared.Locators.AGENT_COMPOSER_INPUT;
 import static bot.shared.Locators.AGENT_GIT_DRIFT_PILL;
@@ -282,8 +283,17 @@ public class AgentPanels extends Leaf {
                 final TeamApiClient.AgentSleepinessSnapshot apiSnap = overview.findAgent(ag.id());
                 if (null == apiSnap || apiSnap.score() != parsedScore || !apiSnap.level().equals(levelAttr)) {
                     problems.add("badge[" + i + "] disagrees with /api/v1/sleepiness for " + ag.id());
+                } else if (overview.supportsGraceSeconds()
+                        && apiSnap.autoSleepGraceSeconds() != overview.graceSeconds()) {
+                    problems.add("badge[" + i + "] graceSeconds (" + apiSnap.autoSleepGraceSeconds()
+                            + ") disagrees with overview (" + overview.graceSeconds() + ") for " + ag.id());
                 }
             }
+        }
+        if (overview.supportsGraceSeconds()
+                && overview.pendingAutoSleepCount() == 0
+                && UiHelper.isDisplayedFast(AGENT_AUTOSLEEP_COUNTDOWN)) {
+            problems.add("idle AgentPanel unexpectedly displayed agent-autosleep-countdown");
         }
         sleepinessDiagnostic = String.join("; ", problems);
         sleepinessBadgesVerified = problems.isEmpty();

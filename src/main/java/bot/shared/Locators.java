@@ -95,6 +95,7 @@ public record Locators() {
     public static final String AGENT_COMPOSER_INPUT = "Agent Composer Input";
     public static final String AGENT_STATUS_PILL = "Agent Status Pill";
     public static final String AGENT_SLEEPINESS_BADGE = "Agent Sleepiness Badge";
+    public static final String AGENT_AUTOSLEEP_COUNTDOWN = "Agent Autosleep Countdown";
     public static final String AGENT_REPO_LABEL = "Agent Repo Label";
     public static final String AGENT_GIT_STATUS_BAR = "Agent Git Status Bar";
     public static final String AGENT_GIT_STATUS = "Agent Git Status";
@@ -316,6 +317,8 @@ public record Locators() {
     public static final String SETTINGS_AUTOSLEEP_SOFTCAP_INPUT = "Settings Autosleep SoftCap Input";
     public static final String SETTINGS_AUTOSLEEP_TICKET_SWITCH_FIELD = "Settings Autosleep TicketSwitch Field";
     public static final String SETTINGS_AUTOSLEEP_TICKET_SWITCH_INPUT = "Settings Autosleep TicketSwitch Input";
+    public static final String SETTINGS_AUTOSLEEP_GRACE_FIELD = "Settings Autosleep Grace Field";
+    public static final String SETTINGS_AUTOSLEEP_GRACE_INPUT = "Settings Autosleep Grace Input";
     public static final String SETTINGS_GIT_DRIFT_FIELD = "Settings Git Drift Field";
     public static final String SETTINGS_GIT_DRIFT_INPUT = "Settings Git Drift Input";
     public static final String SETTINGS_PAUSE_STATUS = "Settings Pause Status";

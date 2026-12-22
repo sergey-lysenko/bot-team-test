@@ -14,6 +14,8 @@ import java.util.Map;
 import static bot.shared.Locators.NOTIFICATION_TOAST;
 import static bot.shared.Locators.SECTION_HEADING_EXACT;
 import static bot.shared.Locators.SETTINGS_AUTOSLEEP_ENABLED;
+import static bot.shared.Locators.SETTINGS_AUTOSLEEP_GRACE_FIELD;
+import static bot.shared.Locators.SETTINGS_AUTOSLEEP_GRACE_INPUT;
 import static bot.shared.Locators.SETTINGS_AUTOSLEEP_SOFTCAP_FIELD;
 import static bot.shared.Locators.SETTINGS_AUTOSLEEP_SOFTCAP_INPUT;
 import static bot.shared.Locators.SETTINGS_AUTOSLEEP_THRESHOLD_FIELD;
@@ -47,6 +49,7 @@ public class AutoSleep extends Leaf {
     private String uiThreshold = "";
     private String uiSoftCap = "";
     private String uiTicketSwitchCap = "";
+    private String uiGraceSeconds = "";
     private boolean fleetAgentsValid = false;
     private boolean perAgentEndpointVerified = false;
     private boolean unknownAgentRejected = false;
@@ -69,6 +72,7 @@ public class AutoSleep extends Leaf {
         uiThreshold = "";
         uiSoftCap = "";
         uiTicketSwitchCap = "";
+        uiGraceSeconds = "";
         fleetAgentsValid = false;
         perAgentEndpointVerified = false;
         unknownAgentRejected = false;
@@ -90,7 +94,10 @@ public class AutoSleep extends Leaf {
                                 && UiHelper.isPresentFast(SETTINGS_AUTOSLEEP_SOFTCAP_INPUT)))
                 && (!initialOverview.supportsTicketSwitchCap()
                         || (UiHelper.isPresentFast(SETTINGS_AUTOSLEEP_TICKET_SWITCH_FIELD)
-                                && UiHelper.isPresentFast(SETTINGS_AUTOSLEEP_TICKET_SWITCH_INPUT)));
+                                && UiHelper.isPresentFast(SETTINGS_AUTOSLEEP_TICKET_SWITCH_INPUT)))
+                && (!initialOverview.supportsGraceSeconds()
+                        || (UiHelper.isPresentFast(SETTINGS_AUTOSLEEP_GRACE_FIELD)
+                                && UiHelper.isPresentFast(SETTINGS_AUTOSLEEP_GRACE_INPUT)));
 
         final WebElement enabledBox = find(SETTINGS_AUTOSLEEP_ENABLED);
         uiEnabled = isChecked(enabledBox);
@@ -101,6 +108,9 @@ public class AutoSleep extends Leaf {
         uiTicketSwitchCap = initialOverview.supportsTicketSwitchCap()
                 ? safeTrim(readInput(find(SETTINGS_AUTOSLEEP_TICKET_SWITCH_INPUT)))
                 : "";
+        uiGraceSeconds = initialOverview.supportsGraceSeconds()
+                ? safeTrim(readInput(find(SETTINGS_AUTOSLEEP_GRACE_INPUT)))
+                : "";
 
         fleetAgentsValid = initialOverview.agents().size() == health.agents()
                 && initialOverview.agents().stream().allMatch(a ->
@@ -110,7 +120,9 @@ public class AutoSleep extends Leaf {
                                 && a.autoSleepEnabled() == initialOverview.enabled()
                                 && a.autoSleepThreshold() == initialOverview.threshold()
                                 && (!initialOverview.supportsTicketSwitchCap()
-                                        || a.autoSleepTicketSwitchSoftCapTokens() == initialOverview.ticketSwitchSoftCapTokens()));
+                                        || a.autoSleepTicketSwitchSoftCapTokens() == initialOverview.ticketSwitchSoftCapTokens())
+                                && (!initialOverview.supportsGraceSeconds()
+                                        || a.autoSleepGraceSeconds() == initialOverview.graceSeconds()));
 
         // Verify per-agent /api/v1/agents/{ws}/{role}/sleepiness endpoint & unknown-agent rejection
         final List<TeamApiClient.WorkspaceSummary> workspaces = TeamApiClient.fetchWorkspaces();
@@ -139,7 +151,9 @@ public class AutoSleep extends Leaf {
                     && parsed.score() == fleetSnap.score()
                     && fleetSnap.level().equals(parsed.level())
                     && (!initialOverview.supportsTicketSwitchCap()
-                            || parsed.autoSleepTicketSwitchSoftCapTokens() == initialOverview.ticketSwitchSoftCapTokens());
+                            || parsed.autoSleepTicketSwitchSoftCapTokens() == initialOverview.ticketSwitchSoftCapTokens())
+                    && (!initialOverview.supportsGraceSeconds()
+                            || parsed.autoSleepGraceSeconds() == initialOverview.graceSeconds());
 
             final int unkStatus = TeamApiClient.fetchAgentSleepinessRaw(sampleWs, "nonexistent-role").statusCode();
             unknownAgentRejected = unkStatus == 400 || unkStatus == 404;
@@ -155,7 +169,9 @@ public class AutoSleep extends Leaf {
         sandboxDefaultsVerified = !initialOverview.enabled()
                 && initialOverview.threshold() == 80
                 && (!initialOverview.supportsSoftCap() || initialOverview.contextSoftCapTokens() == 220_000)
-                && (!initialOverview.supportsTicketSwitchCap() || initialOverview.ticketSwitchSoftCapTokens() == 100_000);
+                && (!initialOverview.supportsTicketSwitchCap() || initialOverview.ticketSwitchSoftCapTokens() == 100_000)
+                && (!initialOverview.supportsGraceSeconds()
+                        || (initialOverview.graceSeconds() == 5 && initialOverview.pendingAutoSleepCount() == 0));
 
         try {
             // 1. Negative REST bounds (all-or-nothing: state must not mutate)
@@ -173,16 +189,31 @@ public class AutoSleep extends Leaf {
                             && TeamApiClient.updateSleepinessConfigRaw(Map.of("ticketSwitchSoftCapTokens", 49_999)).statusCode() == 400
                             && TeamApiClient.updateSleepinessConfigRaw(Map.of("ticketSwitchSoftCapTokens", 1_000_001)).statusCode() == 400
                             && TeamApiClient.updateSleepinessConfigRaw(Map.of("ticketSwitchSoftCapTokens", 2_000_000)).statusCode() == 400);
+            final TeamApiClient.ApiResult idleCancelRes = (!initialOverview.supportsGraceSeconds() || sampleWs.isBlank())
+                    ? null
+                    : TeamApiClient.cancelPendingAutoSleepRaw(sampleWs, sampleRole, "");
+            final boolean badGraceOk = !initialOverview.supportsGraceSeconds()
+                    || (TeamApiClient.updateSleepinessConfigRaw(Map.of("graceSeconds", -1)).statusCode() == 400
+                            && TeamApiClient.updateSleepinessConfigRaw(Map.of("graceSeconds", 61)).statusCode() == 400
+                            && (sampleWs.isBlank()
+                                    || (TeamApiClient.holdPendingAutoSleepRaw(sampleWs, sampleRole, true).statusCode() == 400
+                                            && TeamApiClient.commitPendingAutoSleepRaw(sampleWs, sampleRole, "").statusCode() == 400
+                                            && null != idleCancelRes
+                                            && idleCancelRes.statusCode() == 200
+                                            && !idleCancelRes.json().path("cancelled").asBoolean(true)
+                                            && idleCancelRes.json().path("runId").asText("x").isEmpty())));
             final TeamApiClient.SleepinessOverview afterBad = TeamApiClient.fetchSleepinessOverview();
             negativeBoundsRejected = c40 == 400 && c49 == 400 && c96 == 400 && c99 == 400
                     && badSoftCapOk
                     && badTicketSwitchCapOk
+                    && badGraceOk
                     && afterBad.enabled() == initialOverview.enabled()
                     && afterBad.threshold() == initialOverview.threshold()
                     && afterBad.contextSoftCapTokens() == initialOverview.contextSoftCapTokens()
-                    && afterBad.ticketSwitchSoftCapTokens() == initialOverview.ticketSwitchSoftCapTokens();
+                    && afterBad.ticketSwitchSoftCapTokens() == initialOverview.ticketSwitchSoftCapTokens()
+                    && afterBad.graceSeconds() == initialOverview.graceSeconds();
 
-            // 2. UI round-trip: toggle Auto-Sleep ON + threshold 77 + ticket-switch cap 120000 -> Save Settings
+            // 2. UI round-trip: toggle Auto-Sleep ON + threshold 77 + ticket-switch cap 120000 + grace 12s -> Save Settings
             mutatedConfig = true;
             UiHelper.scrollIntoView(find(SETTINGS_AUTOSLEEP_ENABLED));
             UiHelper.clickVisible(this, SETTINGS_AUTOSLEEP_ENABLED);
@@ -209,24 +240,39 @@ public class AutoSleep extends Leaf {
                         String.valueOf(find(SETTINGS_AUTOSLEEP_TICKET_SWITCH_FIELD).getDomProperty("invalid")));
             }
 
+            boolean graceInvalid = false;
+            if (initialOverview.supportsGraceSeconds()) {
+                final WebElement graceInput = find(SETTINGS_AUTOSLEEP_GRACE_INPUT);
+                UiHelper.scrollIntoView(graceInput);
+                UiHelper.clickElement(this, graceInput);
+                UiHelper.clearInput(this, graceInput);
+                graceInput.sendKeys("12", Keys.TAB);
+                UiHelper.waitForIdle(this);
+                graceInvalid = "true".equalsIgnoreCase(
+                        String.valueOf(find(SETTINGS_AUTOSLEEP_GRACE_FIELD).getDomProperty("invalid")));
+            }
+
             UiHelper.waitUntil(this, Duration.ofSeconds(6), "Existing toast to clear before Save Settings",
                     () -> !UiHelper.isDisplayedFast(NOTIFICATION_TOAST));
             UiHelper.clickVisible(this, SETTINGS_SAVE_BUTTON);
-            UiHelper.waitUntil(this, Duration.ofSeconds(10), "UI Auto-Sleep settings (enabled=true, threshold=77, ticketSwitch=120000) to persist", () -> {
+            UiHelper.waitUntil(this, Duration.ofSeconds(10), "UI Auto-Sleep settings (enabled=true, threshold=77, ticketSwitch=120000, grace=12) to persist", () -> {
                 final TeamApiClient.SleepinessOverview cur = TeamApiClient.fetchSleepinessOverview();
                 return cur.enabled() == !initialOverview.enabled()
                         && cur.threshold() == 77
-                        && (!initialOverview.supportsTicketSwitchCap() || cur.ticketSwitchSoftCapTokens() == 120_000);
+                        && (!initialOverview.supportsTicketSwitchCap() || cur.ticketSwitchSoftCapTokens() == 120_000)
+                        && (!initialOverview.supportsGraceSeconds() || cur.graceSeconds() == 12);
             });
             UiHelper.waitForIdle(this);
             final TeamApiClient.SleepinessOverview afterSave = TeamApiClient.fetchSleepinessOverview();
             uiNonMultipleOfFiveSavedVerified = !fieldInvalid
                     && !ticketSwitchInvalid
+                    && !graceInvalid
                     && afterSave.enabled() == !initialOverview.enabled()
                     && afterSave.threshold() == 77
-                    && (!initialOverview.supportsTicketSwitchCap() || afterSave.ticketSwitchSoftCapTokens() == 120_000);
+                    && (!initialOverview.supportsTicketSwitchCap() || afterSave.ticketSwitchSoftCapTokens() == 120_000)
+                    && (!initialOverview.supportsGraceSeconds() || afterSave.graceSeconds() == 12);
 
-            // 3. Verify /api/v1/config/yaml includes updated autoSleep section (incl. BT-61 soft-cap & BT-69 ticket-switch cap)
+            // 3. Verify /api/v1/config/yaml includes updated autoSleep section (incl. BT-61 soft-cap, BT-69 ticket-switch cap, BT-73 graceSeconds)
             final TeamApiClient.ApiResult yamlRes = TeamApiClient.fetchConfigYamlRaw();
             final String yaml = yamlRes.body();
             yamlSyncVerified = yamlRes.statusCode() == 200
@@ -235,9 +281,11 @@ public class AutoSleep extends Leaf {
                     && (!initialOverview.supportsSoftCap()
                             || yaml.contains("contextSoftCapTokens: " + initialOverview.contextSoftCapTokens()))
                     && (!initialOverview.supportsTicketSwitchCap()
-                            || yaml.contains("ticketSwitchSoftCapTokens: 120000"));
+                            || yaml.contains("ticketSwitchSoftCapTokens: 120000"))
+                    && (!initialOverview.supportsGraceSeconds()
+                            || yaml.contains("graceSeconds: 12"));
 
-            // 4. Restore UI controls back to initial sandbox defaults (OFF, 80, 100000) and Save Settings
+            // 4. Restore UI controls back to initial sandbox defaults (OFF, 80, 100000, 5) and Save Settings
             UiHelper.scrollIntoView(find(SETTINGS_AUTOSLEEP_ENABLED));
             UiHelper.clickVisible(this, SETTINGS_AUTOSLEEP_ENABLED);
             UiHelper.waitUntil(this, Duration.ofSeconds(5), "Auto-sleep checkbox to toggle back off",
@@ -255,6 +303,14 @@ public class AutoSleep extends Leaf {
                 restoreTicketSwitch.sendKeys(String.valueOf(initialOverview.ticketSwitchSoftCapTokens()), Keys.TAB);
                 UiHelper.waitForIdle(this);
             }
+            if (initialOverview.supportsGraceSeconds()) {
+                final WebElement restoreGrace = find(SETTINGS_AUTOSLEEP_GRACE_INPUT);
+                UiHelper.scrollIntoView(restoreGrace);
+                UiHelper.clickElement(this, restoreGrace);
+                UiHelper.clearInput(this, restoreGrace);
+                restoreGrace.sendKeys(String.valueOf(initialOverview.graceSeconds()), Keys.TAB);
+                UiHelper.waitForIdle(this);
+            }
             UiHelper.waitUntil(this, Duration.ofSeconds(8), "Settings saved toast to clear before restoring defaults",
                     () -> !UiHelper.isDisplayedFast(NOTIFICATION_TOAST));
             UiHelper.clickVisible(this, SETTINGS_SAVE_BUTTON);
@@ -263,14 +319,18 @@ public class AutoSleep extends Leaf {
                 return cur.enabled() == initialOverview.enabled()
                         && cur.threshold() == initialOverview.threshold()
                         && (!initialOverview.supportsTicketSwitchCap()
-                                || cur.ticketSwitchSoftCapTokens() == initialOverview.ticketSwitchSoftCapTokens());
+                                || cur.ticketSwitchSoftCapTokens() == initialOverview.ticketSwitchSoftCapTokens())
+                        && (!initialOverview.supportsGraceSeconds()
+                                || cur.graceSeconds() == initialOverview.graceSeconds());
             });
             UiHelper.waitForIdle(this);
             final TeamApiClient.SleepinessOverview afterRestore = TeamApiClient.fetchSleepinessOverview();
             uiRestoreVerified = afterRestore.enabled() == initialOverview.enabled()
                     && afterRestore.threshold() == initialOverview.threshold()
                     && (!initialOverview.supportsTicketSwitchCap()
-                            || afterRestore.ticketSwitchSoftCapTokens() == initialOverview.ticketSwitchSoftCapTokens());
+                            || afterRestore.ticketSwitchSoftCapTokens() == initialOverview.ticketSwitchSoftCapTokens())
+                    && (!initialOverview.supportsGraceSeconds()
+                            || afterRestore.graceSeconds() == initialOverview.graceSeconds());
             if (uiRestoreVerified) {
                 mutatedConfig = false;
             }
@@ -308,6 +368,10 @@ public class AutoSleep extends Leaf {
             assertEquals(String.valueOf(initialOverview.ticketSwitchSoftCapTokens()), uiTicketSwitchCap,
                     "Settings auto-sleep ticket-switch reset cap field disagrees with /api/v1/sleepiness");
         }
+        if (initialOverview.supportsGraceSeconds()) {
+            assertEquals(String.valueOf(initialOverview.graceSeconds()), uiGraceSeconds,
+                    "Settings auto-sleep grace window field disagrees with /api/v1/sleepiness");
+        }
         assertTrue(fleetAgentsValid,
                 "GET /api/v1/sleepiness agents list disagrees with /api/v1/health or has out-of-range scores");
         assertTrue(perAgentEndpointVerified,
@@ -333,7 +397,14 @@ public class AutoSleep extends Leaf {
 
         if (mutatedConfig && null != initialOverview) {
             try {
-                if (initialOverview.supportsTicketSwitchCap()) {
+                if (initialOverview.supportsGraceSeconds()) {
+                    TeamApiClient.updateSleepinessConfigRaw(Map.of(
+                            "enabled", initialOverview.enabled(),
+                            "threshold", initialOverview.threshold(),
+                            "contextSoftCapTokens", initialOverview.contextSoftCapTokens(),
+                            "ticketSwitchSoftCapTokens", initialOverview.ticketSwitchSoftCapTokens(),
+                            "graceSeconds", initialOverview.graceSeconds()));
+                } else if (initialOverview.supportsTicketSwitchCap()) {
                     TeamApiClient.updateSleepinessConfigRaw(Map.of(
                             "enabled", initialOverview.enabled(),
                             "threshold", initialOverview.threshold(),

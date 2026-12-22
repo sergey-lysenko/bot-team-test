@@ -440,6 +440,21 @@ class SuiteGuardrailTest {
         assertEquals(8, repoSnap.untrackedFiles());
         assertEquals(15, repoSnap.driftWarningThreshold());
         assertTrue(repoSnap.driftWarning());
+
+        final var idleSleep = TeamApiClient.parseAgentSleepiness(mapper.readTree(
+                "{\"agentId\":\"alpha-lab/dev\",\"sessionId\":\"s1\",\"score\":12,\"level\":\"FRESH\","
+                        + "\"contextScore\":5,\"compactionScore\":0,\"loadScore\":2,\"unconsolidatedScore\":5,\"frictionScore\":0,"
+                        + "\"autoSleepEnabled\":false,\"autoSleepThreshold\":80,"
+                        + "\"autoSleepTicketSwitchSoftCapTokens\":100000,\"autoSleepGraceSeconds\":5,\"pendingAutoSleep\":null}"));
+        assertEquals(5, idleSleep.autoSleepGraceSeconds());
+        assertFalse(idleSleep.hasPendingAutoSleep());
+
+        final var pendingSleep = TeamApiClient.parseAgentSleepiness(mapper.readTree(
+                "{\"agentId\":\"alpha-lab/dev\",\"sessionId\":\"s1\",\"score\":85,\"level\":\"CRITICAL\","
+                        + "\"autoSleepEnabled\":true,\"autoSleepThreshold\":80,\"autoSleepGraceSeconds\":12,"
+                        + "\"pendingAutoSleep\":{\"sessionId\":\"s1\",\"held\":false,\"remainingMillis\":4200}}"));
+        assertEquals(12, pendingSleep.autoSleepGraceSeconds());
+        assertTrue(pendingSleep.hasPendingAutoSleep());
     }
 
     @Test
