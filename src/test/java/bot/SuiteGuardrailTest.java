@@ -455,6 +455,20 @@ class SuiteGuardrailTest {
                         + "\"pendingAutoSleep\":{\"sessionId\":\"s1\",\"held\":false,\"remainingMillis\":4200}}"));
         assertEquals(12, pendingSleep.autoSleepGraceSeconds());
         assertTrue(pendingSleep.hasPendingAutoSleep());
+
+        final var quotaOv = TeamApiClient.parseQuotaOverview(mapper.readTree(
+                "{\"config\":{\"enabled\":true,\"sampleOnRunEnd\":true,\"pollMinutes\":12,\"cooldownSeconds\":15,"
+                        + "\"llmCmd\":\"agy\",\"cliSupported\":true,\"sandboxProfile\":false,\"fixtureActive\":true},"
+                        + "\"latest\":{\"geminiWeeklyPct\":74,\"gemini5hPct\":60},"
+                        + "\"pacing\":{\"worstStatus\":\"HOT\"},\"lastAttemptError\":null}"));
+        assertTrue(quotaOv.config().enabled());
+        assertTrue(quotaOv.config().sampleOnRunEnd());
+        assertEquals(12, quotaOv.config().pollMinutes());
+        assertTrue(quotaOv.hasLatest());
+        assertEquals(74, quotaOv.latestWeeklyPct());
+        assertEquals(60, quotaOv.latest5hPct());
+        assertEquals("HOT", quotaOv.worstStatus());
+        assertEquals("", quotaOv.lastAttemptError());
     }
 
     @Test

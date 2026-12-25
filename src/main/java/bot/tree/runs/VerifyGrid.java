@@ -2,25 +2,42 @@ package bot.tree.runs;
 
 import bot.shared.util.GridHelper;
 import bot.shared.util.ListFormattingValidator;
+import bot.shared.util.TeamApiClient;
 import bot.shared.util.UiHelper;
 import bot.shared.util.ViewportHelper;
+import org.openqa.selenium.JavascriptExecutor;
+import org.openqa.selenium.WebElement;
+import works.lysenko.Base;
 import works.lysenko.tree.base.Leaf;
 import works.lysenko.util.apis.exception.checked.SafeguardException;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
+import static bot.shared.Locators.NAVBAR_QUOTA_PILL;
+import static bot.shared.Locators.RUNS_ALL_GRIDS;
 import static bot.shared.Locators.RUNS_GRID;
 import static bot.shared.Locators.RUNS_METRIC_CARD;
+import static bot.shared.Locators.RUNS_QUOTA_BAR_5H;
+import static bot.shared.Locators.RUNS_QUOTA_BAR_WEEKLY;
+import static bot.shared.Locators.RUNS_QUOTA_CHART;
+import static bot.shared.Locators.RUNS_QUOTA_PANEL;
+import static bot.shared.Locators.RUNS_QUOTA_RAW_BUTTON;
 import static bot.shared.Locators.RUNS_REFRESH_BUTTON;
 import static bot.shared.Locators.RUNS_USAGE_BUTTON;
+import static bot.shared.Locators.RUNS_USAGE_CLOSE_BUTTON;
+import static bot.shared.Locators.RUNS_USAGE_OUTPUT;
+import static bot.shared.Locators.RUNS_USAGE_SECTION;
 import static bot.shared.util.UiHelper.descriptor;
 import static works.lysenko.util.func.core.Assertions.assertTrue;
 
 /**
  * Verifies the Runs &amp; Usage {@code PageHeader} toolbar controls, {@code MetricCardComponent}
- * KPI cards, refresh cycle, Vaadin grid columns, and comma-space formatting across non-error metadata columns.
+ * KPI cards, refresh cycle, single-{@code vaadin-grid} invariant and columns (including {@code BT-74}
+ * {@code End Quota}), comma-space formatting, {@code BT-71} non-squishing raw {@code agy /usage} drawer,
+ * {@code BT-74} live quota panel &amp; navbar pill parity, and {@code /api/print/runs} contract.
  */
 @SuppressWarnings("unused")
 public class VerifyGrid extends Leaf {
@@ -30,15 +47,53 @@ public class VerifyGrid extends Leaf {
     private static final List<String> EXPECTED_METRIC_IDS = List.of(
             "total", "running", "success", "tokens");
 
+    private TeamApiClient.HealthSnapshot health;
     private boolean buttonsPresent = false;
     private boolean kpiCardsPresent = false;
     private int statsGridCols = -1;
     private boolean mobileTwoColApplies = false;
+    private int totalGridCount = -1;
     private GridHelper.GridSnapshot snapshot;
     private List<String> listFormattingViolations = List.of();
 
+    private boolean quotaFeaturePresent = false;
+    private boolean endQuotaColumnPresent = false;
+    private boolean printRunsContractVerified = false;
+    private boolean quotaVisibilityParityVerified = false;
+    private String quotaVisibilityDiagnostic = "";
+
+    private boolean bt71DrawerExercised = false;
+    private boolean bt71DrawerVerified = false;
+    private String bt71Diagnostic = "";
+
+    private boolean quotaPushToggleExercised = false;
+    private boolean quotaPushToggleVerified = false;
+    private boolean mutatedQuotaEnabled = false;
+    private boolean initialQuotaEnabled = false;
+
     @Override
     public final void action() throws SafeguardException {
+
+        health = TeamApiClient.fetchHealth();
+        buttonsPresent = false;
+        kpiCardsPresent = false;
+        statsGridCols = -1;
+        mobileTwoColApplies = false;
+        totalGridCount = -1;
+        snapshot = null;
+        listFormattingViolations = List.of();
+        quotaFeaturePresent = false;
+        endQuotaColumnPresent = false;
+        printRunsContractVerified = false;
+        quotaVisibilityParityVerified = false;
+        quotaVisibilityDiagnostic = "";
+        bt71DrawerExercised = false;
+        bt71DrawerVerified = false;
+        bt71Diagnostic = "";
+        quotaPushToggleExercised = false;
+        quotaPushToggleVerified = false;
+        mutatedQuotaEnabled = false;
+        initialQuotaEnabled = false;
 
         buttonsPresent = UiHelper.isPresentFast(RUNS_REFRESH_BUTTON)
                 && UiHelper.isPresentFast(RUNS_USAGE_BUTTON);
@@ -50,6 +105,7 @@ public class VerifyGrid extends Leaf {
 
         UiHelper.clickVisible(this, RUNS_REFRESH_BUTTON);
         UiHelper.waitForIdle(this);
+        totalGridCount = findAll(RUNS_ALL_GRIDS, Duration.ZERO).size();
         snapshot = GridHelper.readGrid(this, RUNS_GRID);
 
         final List<String> violations = new ArrayList<>();
@@ -63,6 +119,115 @@ public class VerifyGrid extends Leaf {
             }
         }
         listFormattingViolations = List.copyOf(violations);
+
+        // BT-74 quota contract checks (gracefully skipped on pre-BT-74 live instances returning 404)
+        final TeamApiClient.ApiResult quotaRes = TeamApiClient.fetchQuotaOverviewRaw();
+        if (quotaRes.statusCode() == 200) {
+            quotaFeaturePresent = true;
+            final TeamApiClient.QuotaOverviewSnapshot ov = TeamApiClient.parseQuotaOverview(quotaRes.json());
+            initialQuotaEnabled = ov.config().enabled();
+            endQuotaColumnPresent = snapshot.headers().contains("End Quota");
+
+            final TeamApiClient.ApiResult printRes = TeamApiClient.fetchPrintRunsRaw();
+            printRunsContractVerified = printRes.statusCode() == 200
+                    && printRes.body().contains("End Quota")
+                    && (!ov.config().enabled() || !ov.hasLatest() || printRes.body().contains("print-quota-summary"));
+
+            UiHelper.scrollIntoView(find(RUNS_REFRESH_BUTTON));
+            final boolean panelVisible = UiHelper.isDisplayedFast(RUNS_QUOTA_PANEL);
+            final boolean pillVisible = UiHelper.isDisplayedFast(NAVBAR_QUOTA_PILL);
+            if (!ov.config().enabled()) {
+                quotaVisibilityParityVerified = !panelVisible && !pillVisible;
+                quotaVisibilityDiagnostic = "disabled: panel=" + panelVisible + ", pill=" + pillVisible;
+            } else {
+                if (UiHelper.isPresentFast(RUNS_QUOTA_PANEL)) {
+                    UiHelper.scrollIntoView(find(RUNS_QUOTA_PANEL));
+                }
+                final boolean barsAndChartOk = !ov.hasLatest()
+                        || (UiHelper.isPresentFast(RUNS_QUOTA_BAR_WEEKLY)
+                                && UiHelper.isPresentFast(RUNS_QUOTA_BAR_5H)
+                                && UiHelper.isPresentFast(RUNS_QUOTA_CHART)
+                                && UiHelper.isPresentFast(RUNS_QUOTA_RAW_BUTTON));
+                final boolean pillOk = ov.hasLatest() ? pillVisible : !pillVisible;
+                quotaVisibilityParityVerified = UiHelper.isDisplayedFast(RUNS_QUOTA_PANEL) && barsAndChartOk && pillOk;
+                quotaVisibilityDiagnostic = "enabled(hasLatest=" + ov.hasLatest() + "): panel="
+                        + UiHelper.isDisplayedFast(RUNS_QUOTA_PANEL)
+                        + ", pill=" + pillVisible + ", barsChart=" + barsAndChartOk;
+            }
+
+            if (health.isSandbox()) {
+                try {
+                    // 1. BT-71 raw drawer layout verification (must run while quota.enabled=false -> zero DB rows)
+                    if (UiHelper.isPresentFast(RUNS_USAGE_BUTTON)) {
+                        bt71DrawerExercised = true;
+                        final boolean initiallyHidden = !UiHelper.isDisplayedFast(RUNS_USAGE_SECTION);
+                        UiHelper.clickVisible(this, RUNS_USAGE_BUTTON);
+                        UiHelper.waitUntil(this, Duration.ofSeconds(20),
+                                "BT-71 usage drawer to display settled agy /usage output", () -> {
+                                    if (!UiHelper.isPresentFast(RUNS_USAGE_SECTION)) {
+                                        return false;
+                                    }
+                                    UiHelper.scrollIntoView(find(RUNS_USAGE_SECTION));
+                                    if (!UiHelper.isDisplayedFast(RUNS_USAGE_SECTION)
+                                            || !UiHelper.isPresentFast(RUNS_USAGE_OUTPUT)) {
+                                        return false;
+                                    }
+                                    final WebElement pre = find(RUNS_USAGE_OUTPUT);
+                                    final String txt = safeText(pre);
+                                    return !txt.isBlank() && !txt.contains("Running agy");
+                                });
+                        final WebElement pre = find(RUNS_USAGE_OUTPUT);
+                        UiHelper.scrollIntoView(pre);
+                        final String metrics = inspectUsageOutputGeometry();
+                        final boolean geometryOk = metrics.startsWith("OK:");
+
+                        UiHelper.clickVisible(this, RUNS_USAGE_CLOSE_BUTTON);
+                        UiHelper.waitUntil(this, Duration.ofSeconds(6),
+                                "BT-71 usage drawer to hide on close button",
+                                () -> !UiHelper.isDisplayedFast(RUNS_USAGE_SECTION));
+                        bt71DrawerVerified = initiallyHidden && geometryOk
+                                && findAll(RUNS_ALL_GRIDS, Duration.ZERO).size() == 1;
+                        bt71Diagnostic = "initiallyHidden=" + initiallyHidden + ", " + metrics;
+                    }
+
+                    // 2. BT-74 live @Push enable/disable toggle verification on /runs (zero LLM tokens)
+                    if (!initialQuotaEnabled) {
+                        quotaPushToggleExercised = true;
+                        mutatedQuotaEnabled = true;
+                        final TeamApiClient.ApiResult enRes = TeamApiClient.updateQuotaConfigRaw(Map.of("enabled", true));
+                        UiHelper.waitUntil(this, Duration.ofSeconds(10),
+                                "BT-74 runs-quota-panel to appear via live @Push when enabled", () -> {
+                                    if (!UiHelper.isPresentFast(RUNS_QUOTA_PANEL)) {
+                                        return false;
+                                    }
+                                    UiHelper.scrollIntoView(find(RUNS_QUOTA_PANEL));
+                                    return UiHelper.isDisplayedFast(RUNS_QUOTA_PANEL);
+                                });
+                        final boolean rawBtnPresent = UiHelper.isPresentFast(RUNS_QUOTA_RAW_BUTTON);
+
+                        final TeamApiClient.ApiResult disRes = TeamApiClient.updateQuotaConfigRaw(Map.of("enabled", false));
+                        UiHelper.waitUntil(this, Duration.ofSeconds(10),
+                                "BT-74 runs-quota-panel to hide via live @Push when disabled",
+                                () -> !UiHelper.isDisplayedFast(RUNS_QUOTA_PANEL));
+                        quotaPushToggleVerified = enRes.statusCode() == 200
+                                && disRes.statusCode() == 200
+                                && rawBtnPresent
+                                && !UiHelper.isDisplayedFast(RUNS_QUOTA_PANEL);
+                        if (disRes.statusCode() == 200) {
+                            mutatedQuotaEnabled = false;
+                        }
+                    }
+                } finally {
+                    cleanupSandboxState();
+                }
+            }
+        }
+    }
+
+    @Override
+    public final void finals() {
+
+        cleanupSandboxState();
     }
 
     @Override
@@ -76,6 +241,8 @@ public class VerifyGrid extends Leaf {
 
         assertTrue(buttonsPresent, "Runs view missing Refresh or Check agy /usage button");
         assertTrue(kpiCardsPresent, "Runs view missing one or more MetricCardComponent KPI cards (runs-metric-*)");
+        assertTrue(totalGridCount == 1,
+                "Runs view single vaadin-grid invariant violated: expected 1, got " + totalGridCount);
         if (mobileTwoColApplies) {
             assertTrue(statsGridCols == 2,
                     "BT-12 mobile KPI grid on /runs expected 2 columns at <=768px, got " + statsGridCols);
@@ -86,6 +253,71 @@ public class VerifyGrid extends Leaf {
         }
         assertTrue(listFormattingViolations.isEmpty(),
                 ListFormattingValidator.formatFailureMessage("Runs grid metadata", listFormattingViolations));
+        if (quotaFeaturePresent) {
+            assertTrue(endQuotaColumnPresent,
+                    "BT-74 Runs grid missing 'End Quota' column header (actual: " + snapshot.headers() + ")");
+            assertTrue(printRunsContractVerified,
+                    "BT-74 /api/print/runs did not return 200 with expected End Quota / quota summary markup");
+            assertTrue(quotaVisibilityParityVerified,
+                    "BT-74 /runs quota panel & navbar pill visibility disagreed with /api/v1/quota ("
+                            + quotaVisibilityDiagnostic + ")");
+            if (bt71DrawerExercised) {
+                assertTrue(bt71DrawerVerified,
+                        "BT-71 /runs raw agy /usage drawer failed non-squishing/close verification: " + bt71Diagnostic);
+            }
+            if (quotaPushToggleExercised) {
+                assertTrue(quotaPushToggleVerified,
+                        "BT-74 /runs quota panel did not live-toggle visibility cleanly via @Push");
+            }
+        }
         return true;
+    }
+
+    private void cleanupSandboxState() {
+
+        if (UiHelper.isDisplayedFast(RUNS_USAGE_CLOSE_BUTTON)) {
+            try {
+                UiHelper.clickVisible(this, RUNS_USAGE_CLOSE_BUTTON);
+            } catch (final Exception ignored) {
+                // Best-effort cleanup
+            }
+        }
+        if (mutatedQuotaEnabled && null != health && health.isSandbox()) {
+            try {
+                TeamApiClient.updateQuotaConfigRaw(Map.of("enabled", initialQuotaEnabled));
+            } catch (final Exception ignored) {
+                // Best-effort cleanup
+            }
+            mutatedQuotaEnabled = false;
+        }
+    }
+
+    private static String inspectUsageOutputGeometry() {
+
+        if (null != Base.exec && Base.exec.wd() instanceof final JavascriptExecutor js) {
+            final Object raw = js.executeScript(
+                    "const pre = document.querySelector('[data-testid=\"runs-usage-output\"]');"
+                            + "if (!pre) return 'FAIL:missing';"
+                            + "const r = pre.getBoundingClientRect();"
+                            + "const cs = getComputedStyle(pre);"
+                            + "const overflowX = Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth);"
+                            + "const h = Math.round(r.height);"
+                            + "const sh = pre.scrollHeight;"
+                            + "const ch = pre.clientHeight;"
+                            + "const ok = h >= 40 && cs.flexShrink === '0' && overflowX <= 1 && (sh <= ch + 4 || ch >= 280);"
+                            + "return (ok ? 'OK:' : 'FAIL:') + 'h=' + h + ',sh=' + sh + ',ch=' + ch + ',flexShrink=' + cs.flexShrink + ',overflowX=' + overflowX;");
+            return raw == null ? "FAIL:null" : String.valueOf(raw);
+        }
+        return "FAIL:no-js";
+    }
+
+    private static String safeText(final WebElement el) {
+
+        final String v = el.getText();
+        if (null != v && !v.isBlank()) {
+            return v.trim();
+        }
+        final String raw = el.getDomProperty("textContent");
+        return null == raw ? "" : raw.trim();
     }
 }

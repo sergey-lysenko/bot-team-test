@@ -44,6 +44,7 @@ public record Locators() {
     public static final String NAVBAR_ANALYTICS_LINK = "Navbar Analytics Link";
     public static final String NAVBAR_PAUSE_BUTTON = "Navbar Pause Button";
     public static final String NAVBAR_BACKOFF_PILL = "Navbar Backoff Pill";
+    public static final String NAVBAR_QUOTA_PILL = "Navbar Quota Pill";
     public static final String NAVBAR_MOBILE_TOGGLE = "Navbar Mobile Toggle";
     public static final String NAVBAR_BAR = "Navbar Bar";
     public static final String NAVBAR_RIGHT = "Navbar Right";
@@ -290,7 +291,16 @@ public record Locators() {
     public static final String RUNS_METRIC_CARD = "Runs Metric Card";
     public static final String RUNS_REFRESH_BUTTON = "Runs Refresh Button";
     public static final String RUNS_USAGE_BUTTON = "Runs Usage Button";
+    public static final String RUNS_USAGE_SECTION = "Runs Usage Section";
+    public static final String RUNS_USAGE_OUTPUT = "Runs Usage Output";
+    public static final String RUNS_USAGE_CLOSE_BUTTON = "Runs Usage Close Button";
+    public static final String RUNS_QUOTA_PANEL = "Runs Quota Panel";
+    public static final String RUNS_QUOTA_BAR_WEEKLY = "Runs Quota Bar Weekly";
+    public static final String RUNS_QUOTA_BAR_5H = "Runs Quota Bar 5h";
+    public static final String RUNS_QUOTA_CHART = "Runs Quota Chart";
+    public static final String RUNS_QUOTA_RAW_BUTTON = "Runs Quota Raw Button";
     public static final String RUNS_GRID = "Runs Grid";
+    public static final String RUNS_ALL_GRIDS = "Runs All Grids";
 
     // Settings View
     public static final String SETTINGS_TEXT_FIELD = "Settings Text Field";
@@ -321,6 +331,10 @@ public record Locators() {
     public static final String SETTINGS_AUTOSLEEP_GRACE_INPUT = "Settings Autosleep Grace Input";
     public static final String SETTINGS_GIT_DRIFT_FIELD = "Settings Git Drift Field";
     public static final String SETTINGS_GIT_DRIFT_INPUT = "Settings Git Drift Input";
+    public static final String SETTINGS_QUOTA_ENABLED = "Settings Quota Enabled";
+    public static final String SETTINGS_QUOTA_SAMPLE_ON_RUN_END = "Settings Quota Sample On Run End";
+    public static final String SETTINGS_QUOTA_POLL_FIELD = "Settings Quota Poll Field";
+    public static final String SETTINGS_QUOTA_POLL_INPUT = "Settings Quota Poll Input";
     public static final String SETTINGS_PAUSE_STATUS = "Settings Pause Status";
     public static final String SETTINGS_PAUSE_REASON_INPUT = "Settings Pause Reason Input";
     public static final String SETTINGS_PAUSE_TOGGLE_BUTTON = "Settings Pause Toggle Button";

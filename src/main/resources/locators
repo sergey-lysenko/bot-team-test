@@ -38,6 +38,7 @@ Navbar Running Pill==//vaadin-app-layout//*[@slot='navbar']//span[contains(@clas
 Navbar Analytics Link==//vaadin-app-layout//*[@slot='navbar']//a[contains(@class, 'bt-pill') and contains(normalize-space(.), 'Analytics')]
 Navbar Pause Button==//vaadin-button[@data-testid='navbar-pause-btn']
 Navbar Backoff Pill==//span[@data-testid='navbar-backoff-pill']
+Navbar Quota Pill==//span[@data-testid='navbar-quota-pill']
 Navbar Mobile Toggle==//vaadin-button[@data-testid='navbar-mobile-toggle']
 Navbar Bar==//vaadin-horizontal-layout[contains(@class, 'bt-navbar-bar')]
 Navbar Right==//vaadin-horizontal-layout[contains(@class, 'bt-navbar-right')]
@@ -284,7 +285,16 @@ Storage Backup First Delete Button==(//vaadin-grid[@data-testid='storage-backups
 Runs Metric Card==//div[contains(@class, 'dashboard-stats-grid')]//*[@data-testid='runs-metric-%s']
 Runs Refresh Button==//vaadin-button[contains(normalize-space(.), 'Refresh')]
 Runs Usage Button==//vaadin-button[contains(normalize-space(.), 'Check agy /usage')]
+Runs Usage Section==//div[@data-testid='runs-usage-section']
+Runs Usage Output==//pre[@data-testid='runs-usage-output']
+Runs Usage Close Button==//vaadin-button[@data-testid='runs-usage-close-btn']
+Runs Quota Panel==//div[@data-testid='runs-quota-panel']
+Runs Quota Bar Weekly==//div[@data-testid='runs-quota-bar-weekly']
+Runs Quota Bar 5h==//div[@data-testid='runs-quota-bar-5h']
+Runs Quota Chart==//div[@data-testid='runs-quota-chart']
+Runs Quota Raw Button==//vaadin-button[@data-testid='runs-quota-raw-btn']
 Runs Grid==(//vaadin-grid)[1]
+Runs All Grids==//vaadin-grid
 
 # Settings View
 Settings Text Field==//vaadin-text-field[.//label[contains(normalize-space(.), '%s')]]
@@ -315,6 +325,10 @@ Settings Autosleep Grace Field==//vaadin-integer-field[@data-testid='settings-au
 Settings Autosleep Grace Input==//vaadin-integer-field[@data-testid='settings-autosleep-grace-seconds']//input
 Settings Git Drift Field==//vaadin-integer-field[@data-testid='settings-git-drift-threshold']
 Settings Git Drift Input==//vaadin-integer-field[@data-testid='settings-git-drift-threshold']//input
+Settings Quota Enabled==//vaadin-checkbox[@data-testid='settings-quota-enabled']
+Settings Quota Sample On Run End==//vaadin-checkbox[@data-testid='settings-quota-sample-on-run-end']
+Settings Quota Poll Field==//vaadin-integer-field[@data-testid='settings-quota-poll-minutes']
+Settings Quota Poll Input==//vaadin-integer-field[@data-testid='settings-quota-poll-minutes']//input
 Settings Pause Status==//span[@data-testid='settings-pause-status']
 Settings Pause Reason Input==//vaadin-text-field[@data-testid='settings-pause-reason']//input
 Settings Pause Toggle Button==//vaadin-button[@data-testid='settings-pause-toggle-btn']

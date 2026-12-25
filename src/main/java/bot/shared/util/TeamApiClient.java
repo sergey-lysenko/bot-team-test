@@ -369,6 +369,26 @@ public record TeamApiClient() {
             boolean driftWarning) {
     }
 
+    public record QuotaConfigSnapshot(
+            boolean enabled,
+            boolean sampleOnRunEnd,
+            int pollMinutes,
+            int cooldownSeconds,
+            String llmCmd,
+            boolean cliSupported,
+            boolean sandboxProfile,
+            boolean fixtureActive) {
+    }
+
+    public record QuotaOverviewSnapshot(
+            QuotaConfigSnapshot config,
+            boolean hasLatest,
+            Integer latestWeeklyPct,
+            Integer latest5hPct,
+            String worstStatus,
+            String lastAttemptError) {
+    }
+
     public static HealthSnapshot fetchHealth() {
 
         return parseHealthSnapshot(getJson("/api/v1/health"));
@@ -911,6 +931,74 @@ public record TeamApiClient() {
 
         requireSandbox("POST /api/v1/agents/{ws}/{role}/repo/audit");
         return postJsonRaw("/api/v1/agents/" + encodeSegment(workspace) + "/" + encodeSegment(role) + "/repo/audit", null);
+    }
+
+    public static ApiResult fetchQuotaOverviewRaw() {
+
+        return getRaw("/api/v1/quota");
+    }
+
+    public static ApiResult fetchQuotaConfigRaw() {
+
+        return getRaw("/api/v1/quota/config");
+    }
+
+    public static ApiResult fetchQuotaHistoryRaw(final String window) {
+
+        return getRaw("/api/v1/quota/history?window=" + encodeQuery(null == window ? "7d" : window));
+    }
+
+    public static ApiResult fetchPrintRunsRaw() {
+
+        return getRaw("/api/print/runs");
+    }
+
+    public static ApiResult updateQuotaConfigRaw(final Map<String, Object> payload) {
+
+        requireSandbox("POST /api/v1/quota/config");
+        return postJsonRaw("/api/v1/quota/config", payload);
+    }
+
+    public static ApiResult refreshQuotaRaw(final boolean force) {
+
+        requireSandbox("POST /api/v1/quota/refresh");
+        return postJsonRaw("/api/v1/quota/refresh?force=" + force, null);
+    }
+
+    public static QuotaConfigSnapshot parseQuotaConfig(final JsonNode root) {
+
+        if (null == root) {
+            return new QuotaConfigSnapshot(false, false, -1, -1, "", false, false, false);
+        }
+        return new QuotaConfigSnapshot(
+                root.path("enabled").asBoolean(false),
+                root.path("sampleOnRunEnd").asBoolean(false),
+                root.path("pollMinutes").asInt(-1),
+                root.path("cooldownSeconds").asInt(-1),
+                root.path("llmCmd").asText(""),
+                root.path("cliSupported").asBoolean(false),
+                root.path("sandboxProfile").asBoolean(false),
+                root.path("fixtureActive").asBoolean(false)
+        );
+    }
+
+    public static QuotaOverviewSnapshot parseQuotaOverview(final JsonNode root) {
+
+        if (null == root) {
+            return new QuotaOverviewSnapshot(parseQuotaConfig(null), false, null, null, "", "");
+        }
+        final QuotaConfigSnapshot cfg = parseQuotaConfig(root.path("config"));
+        final JsonNode latest = root.path("latest");
+        final boolean hasLatest = !latest.isMissingNode() && !latest.isNull();
+        final Integer weekly = hasLatest && latest.has("geminiWeeklyPct") && !latest.path("geminiWeeklyPct").isNull()
+                ? latest.path("geminiWeeklyPct").asInt()
+                : null;
+        final Integer fiveH = hasLatest && latest.has("gemini5hPct") && !latest.path("gemini5hPct").isNull()
+                ? latest.path("gemini5hPct").asInt()
+                : null;
+        final String worstStatus = root.path("pacing").path("worstStatus").asText("");
+        final String lastErr = root.path("lastAttemptError").isNull() ? "" : root.path("lastAttemptError").asText("");
+        return new QuotaOverviewSnapshot(cfg, hasLatest, weekly, fiveH, worstStatus, lastErr);
     }
 
     public static ApiResult retirePersonaRaw(
