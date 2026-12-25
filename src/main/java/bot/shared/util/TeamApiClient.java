@@ -280,6 +280,43 @@ public record TeamApiClient() {
             int proposalCount) {
     }
 
+    public record AvatarMetaSnapshot(
+            boolean hasAvatar,
+            String avatarFile,
+            int focusX,
+            int focusY,
+            double zoom,
+            String etag,
+            String thumbUrl,
+            String fullUrl) {
+    }
+
+    public record OperatorProfileSnapshot(
+            String name,
+            String title,
+            String instanceName,
+            AvatarMetaSnapshot avatar,
+            int workspaceCount,
+            int enabledAgentCount,
+            int permanentAgentCount,
+            int ephemeralAgentCount) {
+    }
+
+    public record AgentProfileSnapshot(
+            String id,
+            String workspaceId,
+            String role,
+            String roleCssClass,
+            String displayName,
+            String lifecycle,
+            boolean enabled,
+            String bio,
+            String effectiveBio,
+            int memoryLineCount,
+            String memoryHealth,
+            AvatarMetaSnapshot avatar) {
+    }
+
     public record AgentSleepinessSnapshot(
             String agentId,
             String sessionId,
@@ -953,6 +990,109 @@ public record TeamApiClient() {
         return getRaw("/api/print/runs");
     }
 
+    public static ApiResult fetchPrintMemoryRaw(final String agentId) {
+
+        return getRaw("/api/print/memory?agentId=" + encodeQuery(null == agentId ? "" : agentId));
+    }
+
+    public static ApiResult fetchPersonasRaw() {
+
+        return getRaw("/api/v1/personas");
+    }
+
+    public static ApiResult fetchOperatorProfileRaw() {
+
+        return getRaw("/api/v1/personas/operator");
+    }
+
+    public static ApiResult fetchAgentProfileRaw(final String workspace, final String role) {
+
+        return getRaw("/api/v1/personas/" + encodeSegment(workspace) + "/" + encodeSegment(role));
+    }
+
+    public static BinaryApiResult fetchOperatorAvatarRaw(final String size, final String ifNoneMatch) {
+
+        final String qs = (null == size || size.isBlank()) ? "" : ("?size=" + encodeQuery(size));
+        return getBinaryRawWithHeaders("/api/v1/avatars/operator" + qs, ifNoneMatch);
+    }
+
+    public static BinaryApiResult fetchAgentAvatarRaw(
+            final String workspace, final String role, final String size, final String ifNoneMatch) {
+
+        final String qs = (null == size || size.isBlank()) ? "" : ("?size=" + encodeQuery(size));
+        return getBinaryRawWithHeaders(
+                "/api/v1/avatars/agent/" + encodeSegment(workspace) + "/" + encodeSegment(role) + qs,
+                ifNoneMatch);
+    }
+
+    public static ApiResult uploadOperatorAvatarRaw(
+            final String filename, final String contentType, final byte[] bytes) {
+
+        requireSandbox("POST /api/v1/avatars/operator");
+        return postMultipartRaw("/api/v1/avatars/operator", "file", filename, contentType, bytes);
+    }
+
+    public static ApiResult deleteOperatorAvatarRaw() {
+
+        requireSandbox("DELETE /api/v1/avatars/operator");
+        return deleteRaw("/api/v1/avatars/operator");
+    }
+
+    public static AvatarMetaSnapshot parseAvatarMeta(final JsonNode node) {
+
+        if (null == node || node.isMissingNode() || node.isNull()) {
+            return new AvatarMetaSnapshot(false, "", 50, 26, 1.65, "", "", "");
+        }
+        return new AvatarMetaSnapshot(
+                node.path("hasAvatar").asBoolean(false),
+                node.path("avatarFile").asText(""),
+                node.path("focusX").asInt(50),
+                node.path("focusY").asInt(26),
+                node.path("zoom").asDouble(1.65),
+                node.path("etag").asText(""),
+                node.path("thumbUrl").asText(""),
+                node.path("fullUrl").asText("")
+        );
+    }
+
+    public static OperatorProfileSnapshot parseOperatorProfile(final JsonNode root) {
+
+        if (null == root || root.isMissingNode() || root.isNull()) {
+            return new OperatorProfileSnapshot("", "", "", parseAvatarMeta(null), 0, 0, 0, 0);
+        }
+        return new OperatorProfileSnapshot(
+                root.path("name").asText(""),
+                root.path("title").asText(""),
+                root.path("instanceName").asText(""),
+                parseAvatarMeta(root.path("avatar")),
+                root.path("workspaceCount").asInt(0),
+                root.path("enabledAgentCount").asInt(0),
+                root.path("permanentAgentCount").asInt(0),
+                root.path("ephemeralAgentCount").asInt(0)
+        );
+    }
+
+    public static AgentProfileSnapshot parseAgentProfile(final JsonNode root) {
+
+        if (null == root || root.isMissingNode() || root.isNull()) {
+            return new AgentProfileSnapshot("", "", "", "", "", "", false, "", "", 0, "", parseAvatarMeta(null));
+        }
+        return new AgentProfileSnapshot(
+                root.path("id").asText(""),
+                root.path("workspaceId").asText(""),
+                root.path("role").asText(""),
+                root.path("roleCssClass").asText(""),
+                root.path("displayName").asText(""),
+                root.path("lifecycle").asText(""),
+                root.path("enabled").asBoolean(false),
+                root.path("bio").asText(""),
+                root.path("effectiveBio").asText(""),
+                root.path("memoryLineCount").asInt(0),
+                root.path("memoryHealth").asText(""),
+                parseAvatarMeta(root.path("avatar"))
+        );
+    }
+
     public static ApiResult updateQuotaConfigRaw(final Map<String, Object> payload) {
 
         requireSandbox("POST /api/v1/quota/config");
@@ -1208,15 +1348,21 @@ public record TeamApiClient() {
 
     private static BinaryApiResult getBinaryRaw(final String path) {
 
+        return getBinaryRawWithHeaders(path, null);
+    }
+
+    private static BinaryApiResult getBinaryRawWithHeaders(final String path, final String ifNoneMatch) {
+
         final String url = UiHelper.baseUrl() + path;
         try {
-            final HttpRequest req = HttpRequest.newBuilder()
+            final HttpRequest.Builder rb = HttpRequest.newBuilder()
                     .uri(URI.create(url))
                     .timeout(Duration.ofSeconds(15))
-                    .header("Accept", "application/json, */*")
-                    .GET()
-                    .build();
-            final HttpResponse<byte[]> resp = HTTP.send(req, HttpResponse.BodyHandlers.ofByteArray());
+                    .header("Accept", "application/json, image/*, */*");
+            if (null != ifNoneMatch && !ifNoneMatch.isBlank()) {
+                rb.header("If-None-Match", ifNoneMatch);
+            }
+            final HttpResponse<byte[]> resp = HTTP.send(rb.GET().build(), HttpResponse.BodyHandlers.ofByteArray());
             return new BinaryApiResult(
                     resp.statusCode(),
                     null == resp.body() ? new byte[0] : resp.body(),

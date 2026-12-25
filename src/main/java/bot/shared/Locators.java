@@ -347,6 +347,53 @@ public record Locators() {
     public static final String SETTINGS_BACKOFF_RESET_BUTTON = "Settings Backoff Reset Button";
     public static final String SETTINGS_RUN_SETUP_WIZARD_BUTTON = "Settings Run Setup Wizard Button";
 
+    // People Directory, Persona Homepages & Avatars (BT-75)
+    public static final String AGENT_HEADER_AVATAR = "Agent Header Avatar";
+    public static final String AGENT_BIO_INPUT = "Agent Bio Input";
+    public static final String PEOPLE_VIEW = "People View";
+    public static final String PEOPLE_OPERATOR_SPOTLIGHT_CARD = "People Operator Spotlight Card";
+    public static final String PEOPLE_OPERATOR_SPOTLIGHT_NAME = "People Operator Spotlight Name";
+    public static final String PEOPLE_OPERATOR_VIEW_PROFILE_BUTTON = "People Operator View Profile Button";
+    public static final String PEOPLE_WORKSPACE_GROUP = "People Workspace Group";
+    public static final String PEOPLE_PERSONA_CARD = "People Persona Card";
+    public static final String PEOPLE_CARD_PROFILE_BUTTON = "People Card Profile Button";
+    public static final String PEOPLE_CARD_CHAT_BUTTON = "People Card Chat Button";
+    public static final String PERSONA_PROFILE_VIEW = "Persona Profile View";
+    public static final String OPERATOR_PROFILE_CARD = "Operator Profile Card";
+    public static final String OPERATOR_PROFILE_NAME = "Operator Profile Name";
+    public static final String OPERATOR_FLEET_CARD = "Operator Fleet Card";
+    public static final String OPERATOR_SETTINGS_BUTTON = "Operator Settings Button";
+    public static final String PERSONA_HERO_CARD = "Persona Hero Card";
+    public static final String PERSONA_HERO_PORTRAIT = "Persona Hero Portrait";
+    public static final String PERSONA_PROFILE_TITLE = "Persona Profile Title";
+    public static final String PERSONA_STATUS_PILL = "Persona Status Pill";
+    public static final String PERSONA_WORKSTATION_CARD = "Persona Workstation Card";
+    public static final String PERSONA_ACTIVITY_CARD = "Persona Activity Card";
+    public static final String PERSONA_MEMORY_CARD = "Persona Memory Card";
+    public static final String PERSONA_MEMORY_HEALTH = "Persona Memory Health";
+    public static final String PERSONA_CHANNELS_LIST = "Persona Channels List";
+    public static final String PERSONA_ROLLUP_SUMMARY = "Persona Rollup Summary";
+    public static final String PERSONA_RECENT_RUNS = "Persona Recent Runs";
+    public static final String PERSONA_ACTION_PEOPLE_BUTTON = "Persona Action People Button";
+    public static final String PERSONA_NOT_FOUND = "Persona Not Found";
+    public static final String SETTINGS_OPERATOR_SECTION = "Settings Operator Section";
+    public static final String SETTINGS_OPERATOR_NAME_INPUT = "Settings Operator Name Input";
+    public static final String SETTINGS_OPERATOR_TITLE_INPUT = "Settings Operator Title Input";
+    public static final String SETTINGS_OPERATOR_HOMEPAGE_BUTTON = "Settings Operator Homepage Button";
+    public static final String AVATAR_EDITOR_SECTION = "Avatar Editor Section";
+    public static final String AVATAR_CROP_PREVIEW = "Avatar Crop Preview";
+    public static final String AVATAR_FILE_BADGE = "Avatar File Badge";
+    public static final String AVATAR_FILE_INPUT = "Avatar File Input";
+    public static final String AVATAR_UPLOAD_BUTTON = "Avatar Upload Button";
+    public static final String AVATAR_REMOVE_BUTTON = "Avatar Remove Button";
+    public static final String AVATAR_RESET_CROP_BUTTON = "Avatar Reset Crop Button";
+    public static final String AVATAR_FOCUS_X_SLIDER = "Avatar Focus X Slider";
+    public static final String AVATAR_FOCUS_Y_SLIDER = "Avatar Focus Y Slider";
+    public static final String AVATAR_ZOOM_SLIDER = "Avatar Zoom Slider";
+    public static final String AVATAR_FOCUS_X_READOUT = "Avatar Focus X Readout";
+    public static final String AVATAR_FOCUS_Y_READOUT = "Avatar Focus Y Readout";
+    public static final String AVATAR_ZOOM_READOUT = "Avatar Zoom Readout";
+
     // Vaadin Grid Shadow Selectors
     public static final String GRID_HEADER_TR_CSS = "Grid Header Tr Css";
     public static final String GRID_TH_SLOT_CSS = "Grid Th Slot Css";

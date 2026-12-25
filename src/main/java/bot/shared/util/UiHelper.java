@@ -444,7 +444,7 @@ public record UiHelper() {
         return switch (view) {
             case WORKSPACE -> JIRA_COLUMN_TITLE;
             case MEETING_ROOM -> MEETING_HEADER;
-            case RUNS, ARCHIVE, STORAGE -> descriptor(PAGE_HEADER_TITLE, view.markerText());
+            case RUNS, ARCHIVE, STORAGE, PEOPLE -> descriptor(PAGE_HEADER_TITLE, view.markerText());
             case TEAM_ADMIN, SETTINGS -> descriptor(SECTION_HEADING_EXACT, view.markerText());
         };
     }

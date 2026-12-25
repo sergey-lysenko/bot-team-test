@@ -2,7 +2,9 @@ package bot.tree.teamAdmin;
 
 import bot.shared.util.ListFormattingValidator;
 import bot.shared.util.UiHelper;
+import org.openqa.selenium.JavascriptExecutor;
 import org.openqa.selenium.WebElement;
+import works.lysenko.Base;
 import works.lysenko.tree.base.Leaf;
 import works.lysenko.util.apis.exception.checked.SafeguardException;
 
@@ -12,6 +14,8 @@ import java.util.List;
 
 import static bot.shared.Locators.ADD_AGENT_BUTTON;
 import static bot.shared.Locators.AGENTS_GRID_FIRST_EDIT;
+import static bot.shared.Locators.AGENT_BIO_INPUT;
+import static bot.shared.Locators.AVATAR_EDITOR_SECTION;
 import static bot.shared.Locators.DIALOG_BUTTON;
 import static bot.shared.Locators.DIALOG_BY_HEADER;
 import static bot.shared.Locators.DIALOG_LABELS_AND_HELPERS;
@@ -30,6 +34,7 @@ public class AgentDialog extends Leaf {
 
     private boolean newDialogVerified = false;
     private boolean editDialogVerified = false;
+    private boolean avatarEditorVerified = true;
     private List<String> listFormattingViolations = List.of();
 
     @Override
@@ -37,6 +42,7 @@ public class AgentDialog extends Leaf {
 
         newDialogVerified = false;
         editDialogVerified = false;
+        avatarEditorVerified = true;
         final List<String> violations = new ArrayList<>();
 
         UiHelper.dismissOverlays(this);
@@ -72,6 +78,11 @@ public class AgentDialog extends Leaf {
                 final String includeDirsVal = readInput(find(includeDirsInputLoc));
                 ListFormattingValidator.collectViolations("Edit Agent Include Dirs", includeDirsVal, violations);
             }
+            if (UiHelper.isPresentFast(AVATAR_EDITOR_SECTION)) {
+                UiHelper.waitUntil(this, Duration.ofSeconds(6), "Edit Agent AvatarEditorSection _btCropCtrl to attach",
+                        this::isDialogAvatarEditorAttached);
+                avatarEditorVerified = UiHelper.isPresentFast(AGENT_BIO_INPUT) && isDialogAvatarEditorAttached();
+            }
             UiHelper.clickVisible(this, descriptor(DIALOG_BUTTON, "Cancel"));
             UiHelper.waitUntil(this, Duration.ofSeconds(5), "Edit Agent dialog to close",
                     () -> !UiHelper.hasOpenedDialog());
@@ -100,8 +111,21 @@ public class AgentDialog extends Leaf {
 
         assertTrue(newDialogVerified, "New Agent Persona dialog verification failed");
         assertTrue(editDialogVerified, "Edit Agent dialog verification failed");
+        assertTrue(avatarEditorVerified,
+                "BT-75 P1 #1 regression: Edit Agent dialog missing bio input or _btCropCtrl JS controller");
         assertTrue(listFormattingViolations.isEmpty(),
                 ListFormattingValidator.formatFailureMessage("Team Admin Agent dialog", listFormattingViolations));
         return true;
+    }
+
+    private boolean isDialogAvatarEditorAttached() {
+
+        if (null == Base.exec || !(Base.exec.wd() instanceof final JavascriptExecutor js)) {
+            return true;
+        }
+        final Object ok = js.executeScript(
+                "const ed = document.querySelector('vaadin-dialog-overlay[opened] [data-testid=\"avatar-editor-section\"]');"
+                        + "return !!(ed && ed._btCropCtrl && typeof ed._btCropCtrl.refresh === 'function');");
+        return Boolean.TRUE.equals(ok);
     }
 }

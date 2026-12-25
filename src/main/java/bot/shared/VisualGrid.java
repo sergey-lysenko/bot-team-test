@@ -13,6 +13,7 @@ public enum VisualGrid {
 
     WORKSPACE("workspace", View.WORKSPACE),
     MEETING_ROOM("meeting-room", View.MEETING_ROOM),
+    PEOPLE("people", View.PEOPLE),
     TEAM_ADMIN("team-admin", View.TEAM_ADMIN),
     ARCHIVE("archive", View.ARCHIVE),
     RUNS("runs", View.RUNS),

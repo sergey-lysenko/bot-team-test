@@ -21,6 +21,7 @@ import static bot.shared.Locators.AGENT_CHIP;
 import static bot.shared.Locators.AGENT_COMPOSER_INPUT;
 import static bot.shared.Locators.AGENT_GIT_DRIFT_PILL;
 import static bot.shared.Locators.AGENT_GIT_STATUS;
+import static bot.shared.Locators.AGENT_HEADER_AVATAR;
 import static bot.shared.Locators.AGENT_PANEL;
 import static bot.shared.Locators.AGENT_REPO_LABEL;
 import static bot.shared.Locators.AGENT_SEND_BUTTON;
@@ -54,6 +55,8 @@ public class AgentPanels extends Leaf {
     private String sleepinessDiagnostic = "";
     private boolean gitStatusBarsVerified = true;
     private String gitStatusDiagnostic = "";
+    private boolean headerAvatarsVerified = true;
+    private String headerAvatarDiagnostic = "";
     private boolean chipPrefilled = true;
     private int composerHeightAfterChipPx = 0;
     private double composerFontSizePx = 0.0;
@@ -73,6 +76,8 @@ public class AgentPanels extends Leaf {
         sleepinessDiagnostic = "";
         gitStatusBarsVerified = true;
         gitStatusDiagnostic = "";
+        headerAvatarsVerified = true;
+        headerAvatarDiagnostic = "";
         chipPrefilled = true;
         composerHeightAfterChipPx = 0;
         composerFontSizePx = 0.0;
@@ -98,6 +103,7 @@ public class AgentPanels extends Leaf {
 
         verifySleepinessBadges();
         verifyGitStatusBars();
+        verifyHeaderAvatars();
 
         if (UiHelper.isPresentFast(AGENT_CHIP)) {
             UiHelper.clickVisible(this, AGENT_CHIP);
@@ -195,6 +201,8 @@ public class AgentPanels extends Leaf {
                 "BT-37 AgentPanel sleepiness badge check failed: " + sleepinessDiagnostic);
         assertTrue(gitStatusBarsVerified,
                 "BT-70 AgentPanel git status / drift guardrail check failed: " + gitStatusDiagnostic);
+        assertTrue(headerAvatarsVerified,
+                "BT-75 AgentPanel header avatar check failed: " + headerAvatarDiagnostic);
         assertTrue(chipPrefilled, "Clicking quick-prompt chip did not prefill agent composer textarea");
         assertTrue(composerHeightAfterChipPx > 0 && composerHeightAfterChipPx <= MAX_COMPOSER_HEIGHT_PX,
                 "BT-12 regression: Agent composer textarea stretched to " + composerHeightAfterChipPx + "px after chip click");
@@ -378,6 +386,35 @@ public class AgentPanels extends Leaf {
         }
         gitStatusDiagnostic = String.join("; ", problems);
         gitStatusBarsVerified = problems.isEmpty();
+    }
+
+    private void verifyHeaderAvatars() {
+
+        final List<WebElement> avatars = findAll(AGENT_HEADER_AVATAR, Duration.ZERO);
+        if (avatars.isEmpty()) {
+            // Backward compatibility with pre-BT-75 instances
+            headerAvatarsVerified = true;
+            headerAvatarDiagnostic = "";
+            return;
+        }
+        final List<String> problems = new ArrayList<>();
+        if (avatars.size() != panelCount) {
+            problems.add("headerAvatarCount=" + avatars.size() + " != panelCount=" + panelCount);
+        }
+        for (int i = 0; i < avatars.size(); i++) {
+            final WebElement av = avatars.get(i);
+            UiHelper.scrollIntoView(av);
+            final String sz = av.getAttribute("data-avatar-size");
+            final String target = av.getAttribute("data-avatar-target");
+            if (!"lg".equals(sz)) {
+                problems.add("avatar[" + i + "] expected size=lg, got '" + sz + "'");
+            }
+            if (null == target || !target.startsWith("persona/")) {
+                problems.add("avatar[" + i + "] missing persona/* target, got '" + target + "'");
+            }
+        }
+        headerAvatarDiagnostic = String.join("; ", problems);
+        headerAvatarsVerified = problems.isEmpty();
     }
 
     private static double readRightEdgePx(final WebElement el) {

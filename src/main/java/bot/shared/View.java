@@ -12,6 +12,7 @@ public enum View {
 
     WORKSPACE("Workspace", "workspace", "/workspace", "Jira ("),
     MEETING_ROOM("Meeting Room", "meeting", "/meeting", "#general"),
+    PEOPLE("People", "people", "/people", "People"),
     TEAM_ADMIN("Team & Workspaces", "team", "/team", "Workspaces"),
     ARCHIVE("Session Archive", "archive", "/archive", "Session Archive"),
     RUNS("Runs & Usage", "runs", "/runs", "Agent Runs & Quota"),

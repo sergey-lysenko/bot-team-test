@@ -152,6 +152,7 @@ class SuiteGuardrailTest {
         assertTrue(View.WORKSPACE.matchesUrl("http://localhost:8091/workspace/bot-team"));
         assertTrue(View.ARCHIVE.matchesUrl("http://localhost:8090/archive?agent=alpha-lab/dev"));
         assertTrue(View.STORAGE.matchesUrl("http://localhost:8090/storage"));
+        assertTrue(View.PEOPLE.matchesUrl("http://localhost:8090/people"));
         assertFalse(View.MEETING_ROOM.matchesUrl("http://localhost:8091/workspace/bot-team"));
     }
 
@@ -469,6 +470,28 @@ class SuiteGuardrailTest {
         assertEquals(60, quotaOv.latest5hPct());
         assertEquals("HOT", quotaOv.worstStatus());
         assertEquals("", quotaOv.lastAttemptError());
+
+        final var opProfile = TeamApiClient.parseOperatorProfile(mapper.readTree(
+                "{\"name\":\"Operator\",\"title\":\"Founder\",\"instanceName\":\"DEV\","
+                        + "\"avatar\":{\"hasAvatar\":true,\"avatarFile\":\"operator.jpg\",\"focusX\":48,\"focusY\":24,\"zoom\":1.75,"
+                        + "\"etag\":\"abc123\",\"thumbUrl\":\"/api/v1/avatars/operator?size=thumb&v=abc123\","
+                        + "\"fullUrl\":\"/api/v1/avatars/operator?size=full&v=def456\"},"
+                        + "\"workspaceCount\":4,\"enabledAgentCount\":6,\"permanentAgentCount\":6,\"ephemeralAgentCount\":0}"));
+        assertEquals("Operator", opProfile.name());
+        assertEquals("Founder", opProfile.title());
+        assertTrue(opProfile.avatar().hasAvatar());
+        assertEquals(48, opProfile.avatar().focusX());
+        assertEquals(1.75, opProfile.avatar().zoom(), 0.001);
+
+        final var agProfile = TeamApiClient.parseAgentProfile(mapper.readTree(
+                "{\"id\":\"alpha-lab/dev\",\"workspaceId\":\"alpha-lab\",\"role\":\"DEV\",\"roleCssClass\":\"dev\","
+                        + "\"displayName\":\"Alpha Dev\",\"lifecycle\":\"PERMANENT\",\"enabled\":true,"
+                        + "\"bio\":\"Builds stuff\",\"effectiveBio\":\"Builds stuff\",\"memoryLineCount\":42,\"memoryHealth\":\"OK\","
+                        + "\"avatar\":{\"hasAvatar\":false,\"avatarFile\":\"\",\"focusX\":50,\"focusY\":26,\"zoom\":1.65}}"));
+        assertEquals("alpha-lab/dev", agProfile.id());
+        assertEquals("dev", agProfile.roleCssClass());
+        assertEquals(42, agProfile.memoryLineCount());
+        assertFalse(agProfile.avatar().hasAvatar());
     }
 
     @Test
