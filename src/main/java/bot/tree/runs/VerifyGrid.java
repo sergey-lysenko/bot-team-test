@@ -5,6 +5,7 @@ import bot.shared.util.ListFormattingValidator;
 import bot.shared.util.TeamApiClient;
 import bot.shared.util.UiHelper;
 import bot.shared.util.ViewportHelper;
+import com.fasterxml.jackson.databind.JsonNode;
 import org.openqa.selenium.JavascriptExecutor;
 import org.openqa.selenium.WebElement;
 import works.lysenko.Base;
@@ -15,8 +16,10 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static bot.shared.Locators.NAVBAR_QUOTA_PILL;
+import static bot.shared.Locators.RUNS_AGENT_ROLLUP;
 import static bot.shared.Locators.RUNS_ALL_GRIDS;
 import static bot.shared.Locators.RUNS_GRID;
 import static bot.shared.Locators.RUNS_METRIC_CARD;
@@ -71,6 +74,12 @@ public class VerifyGrid extends Leaf {
     private boolean mutatedQuotaEnabled = false;
     private boolean initialQuotaEnabled = false;
 
+    private boolean memoryByteHealthFeaturePresent = false;
+    private boolean memoryByteHealthApiVerified = false;
+    private boolean memoryByteHealthUiVerified = false;
+    private boolean memoryByteHealthPrintVerified = false;
+    private String memoryByteHealthDiagnostic = "";
+
     @Override
     public final void action() throws SafeguardException {
 
@@ -94,6 +103,11 @@ public class VerifyGrid extends Leaf {
         quotaPushToggleVerified = false;
         mutatedQuotaEnabled = false;
         initialQuotaEnabled = false;
+        memoryByteHealthFeaturePresent = false;
+        memoryByteHealthApiVerified = false;
+        memoryByteHealthUiVerified = false;
+        memoryByteHealthPrintVerified = false;
+        memoryByteHealthDiagnostic = "";
 
         buttonsPresent = UiHelper.isPresentFast(RUNS_REFRESH_BUTTON)
                 && UiHelper.isPresentFast(RUNS_USAGE_BUTTON);
@@ -120,6 +134,49 @@ public class VerifyGrid extends Leaf {
         }
         listFormattingViolations = List.copyOf(violations);
 
+        // BT-74 quota & BT-76 memory byte-size health contract checks
+        final TeamApiClient.ApiResult printRes = TeamApiClient.fetchPrintRunsRaw();
+        final TeamApiClient.ApiResult rollupRes = TeamApiClient.fetchRunRollupRaw("all");
+        if (rollupRes.statusCode() == 200 && rollupRes.json().path("agents").isArray()) {
+            final JsonNode agents = rollupRes.json().path("agents");
+            boolean anyMemBytesField = false;
+            boolean allAgentsValid = true;
+            boolean anyNonMissing = false;
+            final Set<String> validStatuses = Set.of("OK", "WARN", "OVER", "MISSING");
+            for (final JsonNode a : agents) {
+                if (a.has("memorySizeBytes")) {
+                    anyMemBytesField = true;
+                    final String mh = a.path("memoryHealth").asText("");
+                    final long sz = a.path("memorySizeBytes").asLong(-1L);
+                    final int lines = a.path("memoryLineCount").asInt(-1);
+                    if (!validStatuses.contains(mh) || sz < 0L || lines < 0) {
+                        allAgentsValid = false;
+                    }
+                    if ("MISSING".equals(mh) && (sz != 0L || lines != 0)) {
+                        allAgentsValid = false;
+                    }
+                    if (!"MISSING".equals(mh)) {
+                        anyNonMissing = true;
+                    }
+                }
+            }
+            if (anyMemBytesField) {
+                memoryByteHealthFeaturePresent = true;
+                memoryByteHealthApiVerified = allAgentsValid && !rollupRes.body().contains("/Users/");
+                if (UiHelper.isPresentFast(RUNS_AGENT_ROLLUP)) {
+                    UiHelper.scrollIntoView(find(RUNS_AGENT_ROLLUP));
+                }
+                final String uiCheck = inspectMemoryHealthBadges();
+                memoryByteHealthUiVerified = uiCheck.startsWith("OK:");
+                memoryByteHealthPrintVerified = printRes.statusCode() == 200
+                        && printRes.body().contains("data-testid=\"print-memory-health\"")
+                        && (!anyNonMissing || printRes.body().contains(" KB"));
+                memoryByteHealthDiagnostic = "api=" + memoryByteHealthApiVerified
+                        + ", ui=" + uiCheck
+                        + ", print=" + memoryByteHealthPrintVerified;
+            }
+        }
+
         // BT-74 quota contract checks (gracefully skipped on pre-BT-74 live instances returning 404)
         final TeamApiClient.ApiResult quotaRes = TeamApiClient.fetchQuotaOverviewRaw();
         if (quotaRes.statusCode() == 200) {
@@ -128,7 +185,6 @@ public class VerifyGrid extends Leaf {
             initialQuotaEnabled = ov.config().enabled();
             endQuotaColumnPresent = snapshot.headers().contains("End Quota");
 
-            final TeamApiClient.ApiResult printRes = TeamApiClient.fetchPrintRunsRaw();
             printRunsContractVerified = printRes.statusCode() == 200
                     && printRes.body().contains("End Quota")
                     && (!ov.config().enabled() || !ov.hasLatest() || printRes.body().contains("print-quota-summary"));
@@ -270,6 +326,14 @@ public class VerifyGrid extends Leaf {
                         "BT-74 /runs quota panel did not live-toggle visibility cleanly via @Push");
             }
         }
+        if (memoryByteHealthFeaturePresent) {
+            assertTrue(memoryByteHealthApiVerified,
+                    "BT-76 /api/v1/runs/rollup memorySizeBytes/memoryHealth contract failed: " + memoryByteHealthDiagnostic);
+            assertTrue(memoryByteHealthUiVerified,
+                    "BT-76 /runs Memory Health badges/tooltips failed KB verification: " + memoryByteHealthDiagnostic);
+            assertTrue(memoryByteHealthPrintVerified,
+                    "BT-76 /api/print/runs missing print-memory-health table or KB badges: " + memoryByteHealthDiagnostic);
+        }
         return true;
     }
 
@@ -290,6 +354,35 @@ public class VerifyGrid extends Leaf {
             }
             mutatedQuotaEnabled = false;
         }
+    }
+
+    private static String inspectMemoryHealthBadges() {
+
+        if (null != Base.exec && Base.exec.wd() instanceof final JavascriptExecutor js) {
+            final Object raw = js.executeScript(
+                    "const sec = document.querySelector('[data-testid=\"runs-agent-rollup\"]');"
+                            + "if (!sec) return 'FAIL:missing-rollup';"
+                            + "if (sec.textContent.includes('>120L')) return 'FAIL:stale-120L-header';"
+                            + "const rows = Array.from(sec.querySelectorAll('tr[data-testid^=\"runs-agent-row-\"]'));"
+                            + "if (rows.length === 0) return 'FAIL:no-rows';"
+                            + "let checked = 0;"
+                            + "for (const tr of rows) {"
+                            + "  const badges = Array.from(tr.querySelectorAll('span[title]'));"
+                            + "  const mem = badges.find(s => /\\d+L\\s*\\u00B7\\s*\\d+\\.\\d+\\s*KB/.test(s.textContent) || s.textContent.trim() === 'Missing');"
+                            + "  if (!mem) return 'FAIL:missing-kb-badge:' + tr.getAttribute('data-testid');"
+                            + "  const tip = mem.getAttribute('title') || '';"
+                            + "  const txt = mem.textContent.trim();"
+                            + "  if (txt === 'Missing') {"
+                            + "    if (!tip.includes('not created')) return 'FAIL:missing-tip:' + tip;"
+                            + "  } else if (!tip.includes('/ 120 lines') || !tip.includes('/ 24 KB')) {"
+                            + "    return 'FAIL:bad-tip:' + txt + ' -> ' + tip;"
+                            + "  }"
+                            + "  checked++;"
+                            + "}"
+                            + "return 'OK:rows=' + checked;");
+            return raw == null ? "FAIL:null" : String.valueOf(raw);
+        }
+        return "FAIL:no-js";
     }
 
     private static String inspectUsageOutputGeometry() {

@@ -55,8 +55,13 @@ public class PersonaProfiles extends Leaf {
     private String apiAgentTitle = "";
     private String uiAgentTitle = "";
     private String uiAgentMemoryHealth = "";
+    private String uiAgentMemoryTitle = "";
     private int apiAgentMemoryLines = -1;
+    private long apiAgentMemoryBytes = -1L;
+    private boolean apiHasMemoryBytes = false;
+    private String apiAgentMemoryHealth = "";
     private boolean printMemory200 = false;
+    private boolean printMemoryHasKb = false;
 
     private boolean notFoundVerified = false;
 
@@ -74,8 +79,13 @@ public class PersonaProfiles extends Leaf {
         apiAgentTitle = "";
         uiAgentTitle = "";
         uiAgentMemoryHealth = "";
+        uiAgentMemoryTitle = "";
         apiAgentMemoryLines = -1;
+        apiAgentMemoryBytes = -1L;
+        apiHasMemoryBytes = false;
+        apiAgentMemoryHealth = "";
         printMemory200 = false;
+        printMemoryHasKb = false;
         notFoundVerified = false;
         sandboxExercised = false;
         retiredProfileVerified = false;
@@ -120,8 +130,10 @@ public class PersonaProfiles extends Leaf {
                         final TeamApiClient.AgentProfileSnapshot ag = TeamApiClient.parseAgentProfile(agRes.json());
                         apiAgentTitle = ag.displayName();
                         apiAgentMemoryLines = ag.memoryLineCount();
+                        apiAgentMemoryBytes = ag.memorySizeBytes();
+                        apiHasMemoryBytes = ag.hasMemorySizeBytes();
+                        apiAgentMemoryHealth = ag.memoryHealth();
                     }
-                    printMemory200 = TeamApiClient.fetchPrintMemoryRaw(agentId).statusCode() == 200;
                 }
 
                 UiHelper.clickVisible(this, PEOPLE_CARD_PROFILE_BUTTON);
@@ -136,6 +148,16 @@ public class PersonaProfiles extends Leaf {
                 final WebElement memEl = UiHelper.findRaw(this, PERSONA_MEMORY_HEALTH);
                 UiHelper.scrollIntoView(memEl);
                 uiAgentMemoryHealth = safeTrim(memEl.getText());
+                uiAgentMemoryTitle = safeTrim(memEl.getAttribute("title"));
+
+                if (slash > 0) {
+                    final TeamApiClient.ApiResult pmRes = TeamApiClient.fetchPrintMemoryRaw(agentId);
+                    printMemory200 = pmRes.statusCode() == 200;
+                    printMemoryHasKb = printMemory200
+                            && pmRes.body().contains("lines · ")
+                            && pmRes.body().contains(" KB")
+                            && pmRes.body().contains("(cap 120L / 24 KB)");
+                }
 
                 final WebElement statusEl = UiHelper.findRaw(this, PERSONA_STATUS_PILL);
                 UiHelper.scrollIntoView(statusEl);
@@ -154,6 +176,7 @@ public class PersonaProfiles extends Leaf {
             } else {
                 agentPageVerified = true;
                 printMemory200 = true;
+                printMemoryHasKb = true;
             }
 
             // 3. Unknown route /persona/nonexistent/role renders graceful Not Found card
@@ -241,6 +264,16 @@ public class PersonaProfiles extends Leaf {
             assertTrue(uiAgentMemoryHealth.contains(apiAgentMemoryLines + " /"),
                     "Persona Homepage memory health '" + uiAgentMemoryHealth
                             + "' disagrees with REST memoryLineCount=" + apiAgentMemoryLines);
+        }
+        if (apiHasMemoryBytes) {
+            final String expectedKb = String.format(Locale.US, "%.1f", Math.max(0L, apiAgentMemoryBytes) / 1024.0);
+            assertTrue(uiAgentMemoryHealth.contains(expectedKb + " / 24 KB · " + apiAgentMemoryHealth),
+                    "BT-76 Persona Homepage memory health '" + uiAgentMemoryHealth
+                            + "' missing expected KB/status '" + expectedKb + " / 24 KB · " + apiAgentMemoryHealth + "'");
+            assertTrue(!uiAgentMemoryTitle.isBlank(),
+                    "BT-76 Persona Homepage memory health badge missing cap-reason tooltip");
+            assertTrue(printMemoryHasKb,
+                    "BT-76 GET /api/print/memory missing KB size & cap line in Size card");
         }
         assertTrue(printMemory200, "GET /api/print/memory?agentId=... did not return HTTP 200");
         assertTrue(notFoundVerified, "/persona/nonexistent/role did not render persona-not-found error card");

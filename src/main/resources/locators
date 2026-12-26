@@ -293,6 +293,8 @@ Runs Quota Bar Weekly==//div[@data-testid='runs-quota-bar-weekly']
 Runs Quota Bar 5h==//div[@data-testid='runs-quota-bar-5h']
 Runs Quota Chart==//div[@data-testid='runs-quota-chart']
 Runs Quota Raw Button==//vaadin-button[@data-testid='runs-quota-raw-btn']
+Runs Agent Rollup==//div[@data-testid='runs-agent-rollup']
+Runs Agent Row==//tr[starts-with(@data-testid, 'runs-agent-row-')]
 Runs Grid==(//vaadin-grid)[1]
 Runs All Grids==//vaadin-grid
 

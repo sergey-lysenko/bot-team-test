@@ -299,6 +299,8 @@ public record Locators() {
     public static final String RUNS_QUOTA_BAR_5H = "Runs Quota Bar 5h";
     public static final String RUNS_QUOTA_CHART = "Runs Quota Chart";
     public static final String RUNS_QUOTA_RAW_BUTTON = "Runs Quota Raw Button";
+    public static final String RUNS_AGENT_ROLLUP = "Runs Agent Rollup";
+    public static final String RUNS_AGENT_ROW = "Runs Agent Row";
     public static final String RUNS_GRID = "Runs Grid";
     public static final String RUNS_ALL_GRIDS = "Runs All Grids";
 

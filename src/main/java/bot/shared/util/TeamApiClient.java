@@ -313,6 +313,8 @@ public record TeamApiClient() {
             String bio,
             String effectiveBio,
             int memoryLineCount,
+            long memorySizeBytes,
+            boolean hasMemorySizeBytes,
             String memoryHealth,
             AvatarMetaSnapshot avatar) {
     }
@@ -985,6 +987,11 @@ public record TeamApiClient() {
         return getRaw("/api/v1/quota/history?window=" + encodeQuery(null == window ? "7d" : window));
     }
 
+    public static ApiResult fetchRunRollupRaw(final String window) {
+
+        return getRaw("/api/v1/runs/rollup?window=" + encodeQuery(null == window ? "all" : window));
+    }
+
     public static ApiResult fetchPrintRunsRaw() {
 
         return getRaw("/api/print/runs");
@@ -1075,8 +1082,9 @@ public record TeamApiClient() {
     public static AgentProfileSnapshot parseAgentProfile(final JsonNode root) {
 
         if (null == root || root.isMissingNode() || root.isNull()) {
-            return new AgentProfileSnapshot("", "", "", "", "", "", false, "", "", 0, "", parseAvatarMeta(null));
+            return new AgentProfileSnapshot("", "", "", "", "", "", false, "", "", 0, -1L, false, "", parseAvatarMeta(null));
         }
+        final boolean hasMemBytes = root.has("memorySizeBytes") && !root.path("memorySizeBytes").isNull();
         return new AgentProfileSnapshot(
                 root.path("id").asText(""),
                 root.path("workspaceId").asText(""),
@@ -1088,6 +1096,8 @@ public record TeamApiClient() {
                 root.path("bio").asText(""),
                 root.path("effectiveBio").asText(""),
                 root.path("memoryLineCount").asInt(0),
+                hasMemBytes ? root.path("memorySizeBytes").asLong(-1L) : -1L,
+                hasMemBytes,
                 root.path("memoryHealth").asText(""),
                 parseAvatarMeta(root.path("avatar"))
         );
