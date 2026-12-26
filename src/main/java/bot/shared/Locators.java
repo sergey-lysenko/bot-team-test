@@ -110,6 +110,7 @@ public record Locators() {
     public static final String AGENT_ATTACH_TRAY = "Agent Attach Tray";
     public static final String AGENT_ATTACH_CHIP = "Agent Attach Chip";
     public static final String AGENT_ATTACH_PDF_BADGE = "Agent Attach Pdf Badge";
+    public static final String AGENT_ATTACH_ZIP_BADGE = "Agent Attach Zip Badge";
     public static final String AGENT_ATTACH_REMOVE_BUTTON = "Agent Attach Remove Button";
     public static final String AGENT_ARCHIVE_BUTTON = "Agent Archive Button";
     public static final String AGENT_QUEUE_BUTTON = "Agent Queue Button";
@@ -164,6 +165,7 @@ public record Locators() {
     public static final String MEETING_ATTACH_TRAY = "Meeting Attach Tray";
     public static final String MEETING_ATTACH_CHIP = "Meeting Attach Chip";
     public static final String MEETING_ATTACH_PDF_BADGE = "Meeting Attach Pdf Badge";
+    public static final String MEETING_ATTACH_ZIP_BADGE = "Meeting Attach Zip Badge";
     public static final String MEETING_ATTACH_IMAGE_THUMB = "Meeting Attach Image Thumb";
     public static final String MEETING_ATTACH_REMOVE_BUTTON = "Meeting Attach Remove Button";
     public static final String MEETING_CHAT_ATTACHMENT_LINK = "Meeting Chat Attachment Link";
