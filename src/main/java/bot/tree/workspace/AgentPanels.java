@@ -16,7 +16,9 @@ import java.util.List;
 import java.util.Set;
 
 import static bot.shared.Locators.AGENT_AUDIT_DIRTY_BUTTON;
+import static bot.shared.Locators.AGENT_AUTOSLEEP_CONTINUE_BADGE;
 import static bot.shared.Locators.AGENT_AUTOSLEEP_COUNTDOWN;
+import static bot.shared.Locators.AGENT_AUTOSLEEP_FIRST_TURN_BADGE;
 import static bot.shared.Locators.AGENT_CHIP;
 import static bot.shared.Locators.AGENT_COMPOSER_INPUT;
 import static bot.shared.Locators.AGENT_GIT_DRIFT_PILL;
@@ -28,6 +30,7 @@ import static bot.shared.Locators.AGENT_SEND_BUTTON;
 import static bot.shared.Locators.AGENT_SLEEPINESS_BADGE;
 import static bot.shared.Locators.AGENT_SLEEP_BUTTON;
 import static bot.shared.Locators.AGENT_STATUS_PILL;
+import static bot.shared.Locators.AGENT_SYSTEM_NOTICE;
 import static bot.shared.Locators.AGENT_WAKE_FRESH_BUTTON;
 import static bot.shared.Locators.JIRA_COLUMN;
 import static bot.shared.Locators.WORKSPACE_PANE_AGENT;
@@ -303,6 +306,23 @@ public class AgentPanels extends Leaf {
                 && UiHelper.isDisplayedFast(AGENT_AUTOSLEEP_COUNTDOWN)) {
             problems.add("idle AgentPanel unexpectedly displayed agent-autosleep-countdown");
         }
+        if (overview.supportsMaxAutoContinuations() && overview.pendingAutoSleepCount() == 0) {
+            if (UiHelper.isDisplayedFast(AGENT_AUTOSLEEP_FIRST_TURN_BADGE)) {
+                problems.add("idle AgentPanel unexpectedly displayed agent-autosleep-first-turn-badge");
+            }
+            if (UiHelper.isDisplayedFast(AGENT_AUTOSLEEP_CONTINUE_BADGE)) {
+                problems.add("idle AgentPanel unexpectedly displayed agent-autosleep-continue-badge");
+            }
+            final String bt81DomCheck = inspectBt81PanelDomInvariants();
+            if (!bt81DomCheck.startsWith("OK:")) {
+                problems.add("BT-81 AgentPanel DOM invariant failed: " + bt81DomCheck);
+            }
+        } else if (UiHelper.isPresentFast(AGENT_SYSTEM_NOTICE)) {
+            final String sysNoticeCheck = inspectBt81PanelDomInvariants();
+            if (!sysNoticeCheck.startsWith("OK:")) {
+                problems.add("BT-81 AgentPanel system notice invariant failed: " + sysNoticeCheck);
+            }
+        }
         sleepinessDiagnostic = String.join("; ", problems);
         sleepinessBadgesVerified = problems.isEmpty();
     }
@@ -415,6 +435,38 @@ public class AgentPanels extends Leaf {
         }
         headerAvatarDiagnostic = String.join("; ", problems);
         headerAvatarsVerified = problems.isEmpty();
+    }
+
+    private static String inspectBt81PanelDomInvariants() {
+
+        if (null != Base.exec && Base.exec.wd() instanceof final JavascriptExecutor js) {
+            final Object raw = js.executeScript("""
+                    const banners = Array.from(document.querySelectorAll('[data-testid="agent-autosleep-countdown"]'));
+                    for (const b of banners) {
+                      if (b.getAttribute('data-autosleep-state') === 'idle') {
+                        if (b.hasAttribute('data-autosleep-first-turn') || b.hasAttribute('data-autosleep-will-continue')) {
+                          return 'FAIL:stale-idle-attrs';
+                        }
+                      }
+                    }
+                    const notices = Array.from(document.querySelectorAll('[data-testid="agent-system-notice"]'));
+                    for (const n of notices) {
+                      const kind = n.getAttribute('data-notice-kind') || '';
+                      if (!kind || !n.classList.contains('bt-msg') || !n.classList.contains('system')) {
+                        return 'FAIL:bad-notice-classes:' + kind;
+                      }
+                      if (n.querySelector('[data-testid="msg-avatar"]')) {
+                        return 'FAIL:notice-has-avatar';
+                      }
+                      if (n.querySelector('vaadin-button')) {
+                        return 'FAIL:notice-has-button';
+                      }
+                    }
+                    return 'OK:banners=' + banners.length + ',notices=' + notices.length;
+                    """);
+            return raw == null ? "FAIL:null" : String.valueOf(raw);
+        }
+        return "OK:no-js";
     }
 
     private static double readRightEdgePx(final WebElement el) {

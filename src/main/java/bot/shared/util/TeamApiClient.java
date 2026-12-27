@@ -333,7 +333,9 @@ public record TeamApiClient() {
             int autoSleepThreshold,
             int autoSleepTicketSwitchSoftCapTokens,
             int autoSleepGraceSeconds,
-            boolean hasPendingAutoSleep) {
+            boolean hasPendingAutoSleep,
+            boolean firstTurnAutoSleep,
+            boolean hasFirstTurnAutoSleep) {
     }
 
     public record SleepinessOverview(
@@ -342,6 +344,7 @@ public record TeamApiClient() {
             int contextSoftCapTokens,
             int ticketSwitchSoftCapTokens,
             int graceSeconds,
+            int maxAutoContinuations,
             int pendingAutoSleepCount,
             List<AgentSleepinessSnapshot> agents) {
 
@@ -358,6 +361,11 @@ public record TeamApiClient() {
         public boolean supportsGraceSeconds() {
 
             return graceSeconds >= 0;
+        }
+
+        public boolean supportsMaxAutoContinuations() {
+
+            return maxAutoContinuations >= 0;
         }
 
         public AgentSleepinessSnapshot findAgent(final String agentId) {
@@ -1007,6 +1015,11 @@ public record TeamApiClient() {
         return getRaw("/api/print/runs");
     }
 
+    public static ApiResult fetchPrintSessionRaw(final String sessionId) {
+
+        return getRaw("/api/print/session/" + encodeSegment(sessionId));
+    }
+
     public static ApiResult fetchPrintMemoryRaw(final String agentId) {
 
         return getRaw("/api/print/memory?agentId=" + encodeQuery(null == agentId ? "" : agentId));
@@ -1473,6 +1486,7 @@ public record TeamApiClient() {
                 root.has("contextSoftCapTokens") ? root.path("contextSoftCapTokens").asInt(-1) : -1,
                 root.has("ticketSwitchSoftCapTokens") ? root.path("ticketSwitchSoftCapTokens").asInt(-1) : -1,
                 root.has("graceSeconds") ? root.path("graceSeconds").asInt(-1) : -1,
+                root.has("maxAutoContinuations") ? root.path("maxAutoContinuations").asInt(-1) : -1,
                 root.path("pendingAutoSleep").isArray() ? root.path("pendingAutoSleep").size() : 0,
                 List.copyOf(agents)
         );
@@ -1533,6 +1547,7 @@ public record TeamApiClient() {
     public static AgentSleepinessSnapshot parseAgentSleepiness(final JsonNode n) {
 
         final JsonNode pendingNode = n.path("pendingAutoSleep");
+        final boolean hasFirstTurn = n.has("firstTurnAutoSleep") && !n.path("firstTurnAutoSleep").isNull();
         return new AgentSleepinessSnapshot(
                 n.path("agentId").asText(""),
                 n.path("sessionId").asText(""),
@@ -1547,7 +1562,9 @@ public record TeamApiClient() {
                 n.path("autoSleepThreshold").asInt(-1),
                 n.has("autoSleepTicketSwitchSoftCapTokens") ? n.path("autoSleepTicketSwitchSoftCapTokens").asInt(-1) : -1,
                 n.has("autoSleepGraceSeconds") ? n.path("autoSleepGraceSeconds").asInt(-1) : -1,
-                !pendingNode.isMissingNode() && !pendingNode.isNull()
+                !pendingNode.isMissingNode() && !pendingNode.isNull(),
+                hasFirstTurn && n.path("firstTurnAutoSleep").asBoolean(false),
+                hasFirstTurn
         );
     }
 

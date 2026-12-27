@@ -446,16 +446,30 @@ class SuiteGuardrailTest {
                 "{\"agentId\":\"alpha-lab/dev\",\"sessionId\":\"s1\",\"score\":12,\"level\":\"FRESH\","
                         + "\"contextScore\":5,\"compactionScore\":0,\"loadScore\":2,\"unconsolidatedScore\":5,\"frictionScore\":0,"
                         + "\"autoSleepEnabled\":false,\"autoSleepThreshold\":80,"
-                        + "\"autoSleepTicketSwitchSoftCapTokens\":100000,\"autoSleepGraceSeconds\":5,\"pendingAutoSleep\":null}"));
+                        + "\"autoSleepTicketSwitchSoftCapTokens\":100000,\"autoSleepGraceSeconds\":5,"
+                        + "\"firstTurnAutoSleep\":false,\"pendingAutoSleep\":null}"));
         assertEquals(5, idleSleep.autoSleepGraceSeconds());
         assertFalse(idleSleep.hasPendingAutoSleep());
+        assertTrue(idleSleep.hasFirstTurnAutoSleep());
+        assertFalse(idleSleep.firstTurnAutoSleep());
 
         final var pendingSleep = TeamApiClient.parseAgentSleepiness(mapper.readTree(
                 "{\"agentId\":\"alpha-lab/dev\",\"sessionId\":\"s1\",\"score\":85,\"level\":\"CRITICAL\","
                         + "\"autoSleepEnabled\":true,\"autoSleepThreshold\":80,\"autoSleepGraceSeconds\":12,"
-                        + "\"pendingAutoSleep\":{\"sessionId\":\"s1\",\"held\":false,\"remainingMillis\":4200}}"));
+                        + "\"firstTurnAutoSleep\":true,"
+                        + "\"pendingAutoSleep\":{\"sessionId\":\"s1\",\"held\":false,\"remainingMillis\":4200,"
+                        + "\"firstTurnAutoSleep\":true,\"willAutoContinue\":true,\"continuationNextStep\":\"Run tests\","
+                        + "\"continuationDepth\":0,\"maxAutoContinuations\":2}}"));
         assertEquals(12, pendingSleep.autoSleepGraceSeconds());
         assertTrue(pendingSleep.hasPendingAutoSleep());
+        assertTrue(pendingSleep.hasFirstTurnAutoSleep());
+        assertTrue(pendingSleep.firstTurnAutoSleep());
+
+        final var bt81Ov = new TeamApiClient.SleepinessOverview(false, 80, 220_000, 100_000, 5, 2, 0, List.of(idleSleep));
+        assertTrue(bt81Ov.supportsMaxAutoContinuations());
+        assertEquals(2, bt81Ov.maxAutoContinuations());
+        final var legacyOv = new TeamApiClient.SleepinessOverview(false, 80, 220_000, 100_000, 5, -1, 0, List.of(idleSleep));
+        assertFalse(legacyOv.supportsMaxAutoContinuations());
 
         final var quotaOv = TeamApiClient.parseQuotaOverview(mapper.readTree(
                 "{\"config\":{\"enabled\":true,\"sampleOnRunEnd\":true,\"pollMinutes\":12,\"cooldownSeconds\":15,"

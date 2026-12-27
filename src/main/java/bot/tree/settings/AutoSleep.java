@@ -16,6 +16,8 @@ import static bot.shared.Locators.SECTION_HEADING_EXACT;
 import static bot.shared.Locators.SETTINGS_AUTOSLEEP_ENABLED;
 import static bot.shared.Locators.SETTINGS_AUTOSLEEP_GRACE_FIELD;
 import static bot.shared.Locators.SETTINGS_AUTOSLEEP_GRACE_INPUT;
+import static bot.shared.Locators.SETTINGS_AUTOSLEEP_MAX_CONTINUATIONS_FIELD;
+import static bot.shared.Locators.SETTINGS_AUTOSLEEP_MAX_CONTINUATIONS_INPUT;
 import static bot.shared.Locators.SETTINGS_AUTOSLEEP_SOFTCAP_FIELD;
 import static bot.shared.Locators.SETTINGS_AUTOSLEEP_SOFTCAP_INPUT;
 import static bot.shared.Locators.SETTINGS_AUTOSLEEP_THRESHOLD_FIELD;
@@ -50,6 +52,7 @@ public class AutoSleep extends Leaf {
     private String uiSoftCap = "";
     private String uiTicketSwitchCap = "";
     private String uiGraceSeconds = "";
+    private String uiMaxContinuations = "";
     private boolean fleetAgentsValid = false;
     private boolean perAgentEndpointVerified = false;
     private boolean unknownAgentRejected = false;
@@ -57,6 +60,7 @@ public class AutoSleep extends Leaf {
     private boolean sandboxExercised = false;
     private boolean sandboxDefaultsVerified = false;
     private boolean negativeBoundsRejected = false;
+    private boolean maxContinuationsUiInvalidVerified = false;
     private boolean uiNonMultipleOfFiveSavedVerified = false;
     private boolean yamlSyncVerified = false;
     private boolean uiRestoreVerified = false;
@@ -73,12 +77,14 @@ public class AutoSleep extends Leaf {
         uiSoftCap = "";
         uiTicketSwitchCap = "";
         uiGraceSeconds = "";
+        uiMaxContinuations = "";
         fleetAgentsValid = false;
         perAgentEndpointVerified = false;
         unknownAgentRejected = false;
         sandboxExercised = false;
         sandboxDefaultsVerified = false;
         negativeBoundsRejected = false;
+        maxContinuationsUiInvalidVerified = false;
         uiNonMultipleOfFiveSavedVerified = false;
         yamlSyncVerified = false;
         uiRestoreVerified = false;
@@ -97,7 +103,10 @@ public class AutoSleep extends Leaf {
                                 && UiHelper.isPresentFast(SETTINGS_AUTOSLEEP_TICKET_SWITCH_INPUT)))
                 && (!initialOverview.supportsGraceSeconds()
                         || (UiHelper.isPresentFast(SETTINGS_AUTOSLEEP_GRACE_FIELD)
-                                && UiHelper.isPresentFast(SETTINGS_AUTOSLEEP_GRACE_INPUT)));
+                                && UiHelper.isPresentFast(SETTINGS_AUTOSLEEP_GRACE_INPUT)))
+                && (!initialOverview.supportsMaxAutoContinuations()
+                        || (UiHelper.isPresentFast(SETTINGS_AUTOSLEEP_MAX_CONTINUATIONS_FIELD)
+                                && UiHelper.isPresentFast(SETTINGS_AUTOSLEEP_MAX_CONTINUATIONS_INPUT)));
 
         final WebElement enabledBox = find(SETTINGS_AUTOSLEEP_ENABLED);
         uiEnabled = isChecked(enabledBox);
@@ -111,6 +120,9 @@ public class AutoSleep extends Leaf {
         uiGraceSeconds = initialOverview.supportsGraceSeconds()
                 ? safeTrim(readInput(find(SETTINGS_AUTOSLEEP_GRACE_INPUT)))
                 : "";
+        uiMaxContinuations = initialOverview.supportsMaxAutoContinuations()
+                ? safeTrim(readInput(find(SETTINGS_AUTOSLEEP_MAX_CONTINUATIONS_INPUT)))
+                : "";
 
         fleetAgentsValid = initialOverview.agents().size() == health.agents()
                 && initialOverview.agents().stream().allMatch(a ->
@@ -122,7 +134,9 @@ public class AutoSleep extends Leaf {
                                 && (!initialOverview.supportsTicketSwitchCap()
                                         || a.autoSleepTicketSwitchSoftCapTokens() == initialOverview.ticketSwitchSoftCapTokens())
                                 && (!initialOverview.supportsGraceSeconds()
-                                        || a.autoSleepGraceSeconds() == initialOverview.graceSeconds()));
+                                        || a.autoSleepGraceSeconds() == initialOverview.graceSeconds())
+                                && (!initialOverview.supportsMaxAutoContinuations()
+                                        || a.hasFirstTurnAutoSleep()));
 
         // Verify per-agent /api/v1/agents/{ws}/{role}/sleepiness endpoint & unknown-agent rejection
         final List<TeamApiClient.WorkspaceSummary> workspaces = TeamApiClient.fetchWorkspaces();
@@ -153,7 +167,10 @@ public class AutoSleep extends Leaf {
                     && (!initialOverview.supportsTicketSwitchCap()
                             || parsed.autoSleepTicketSwitchSoftCapTokens() == initialOverview.ticketSwitchSoftCapTokens())
                     && (!initialOverview.supportsGraceSeconds()
-                            || parsed.autoSleepGraceSeconds() == initialOverview.graceSeconds());
+                            || parsed.autoSleepGraceSeconds() == initialOverview.graceSeconds())
+                    && (!initialOverview.supportsMaxAutoContinuations()
+                            || (parsed.hasFirstTurnAutoSleep()
+                                    && parsed.firstTurnAutoSleep() == fleetSnap.firstTurnAutoSleep()));
 
             final int unkStatus = TeamApiClient.fetchAgentSleepinessRaw(sampleWs, "nonexistent-role").statusCode();
             unknownAgentRejected = unkStatus == 400 || unkStatus == 404;
@@ -171,7 +188,9 @@ public class AutoSleep extends Leaf {
                 && (!initialOverview.supportsSoftCap() || initialOverview.contextSoftCapTokens() == 220_000)
                 && (!initialOverview.supportsTicketSwitchCap() || initialOverview.ticketSwitchSoftCapTokens() == 100_000)
                 && (!initialOverview.supportsGraceSeconds()
-                        || (initialOverview.graceSeconds() == 5 && initialOverview.pendingAutoSleepCount() == 0));
+                        || (initialOverview.graceSeconds() == 5 && initialOverview.pendingAutoSleepCount() == 0))
+                && (!initialOverview.supportsMaxAutoContinuations()
+                        || initialOverview.maxAutoContinuations() == 2);
 
         try {
             // 1. Negative REST bounds (all-or-nothing: state must not mutate)
@@ -202,16 +221,21 @@ public class AutoSleep extends Leaf {
                                             && idleCancelRes.statusCode() == 200
                                             && !idleCancelRes.json().path("cancelled").asBoolean(true)
                                             && idleCancelRes.json().path("runId").asText("x").isEmpty())));
+            final boolean badMaxContinuationsOk = !initialOverview.supportsMaxAutoContinuations()
+                    || (TeamApiClient.updateSleepinessConfigRaw(Map.of("maxAutoContinuations", -1)).statusCode() == 400
+                            && TeamApiClient.updateSleepinessConfigRaw(Map.of("maxAutoContinuations", 6)).statusCode() == 400);
             final TeamApiClient.SleepinessOverview afterBad = TeamApiClient.fetchSleepinessOverview();
             negativeBoundsRejected = c40 == 400 && c49 == 400 && c96 == 400 && c99 == 400
                     && badSoftCapOk
                     && badTicketSwitchCapOk
                     && badGraceOk
+                    && badMaxContinuationsOk
                     && afterBad.enabled() == initialOverview.enabled()
                     && afterBad.threshold() == initialOverview.threshold()
                     && afterBad.contextSoftCapTokens() == initialOverview.contextSoftCapTokens()
                     && afterBad.ticketSwitchSoftCapTokens() == initialOverview.ticketSwitchSoftCapTokens()
-                    && afterBad.graceSeconds() == initialOverview.graceSeconds();
+                    && afterBad.graceSeconds() == initialOverview.graceSeconds()
+                    && afterBad.maxAutoContinuations() == initialOverview.maxAutoContinuations();
 
             // 2. UI round-trip: toggle Auto-Sleep ON + threshold 77 + ticket-switch cap 120000 + grace 12s -> Save Settings
             mutatedConfig = true;
@@ -252,27 +276,62 @@ public class AutoSleep extends Leaf {
                         String.valueOf(find(SETTINGS_AUTOSLEEP_GRACE_FIELD).getDomProperty("invalid")));
             }
 
+            boolean maxContInvalid = false;
+            if (initialOverview.supportsMaxAutoContinuations()) {
+                final WebElement maxContField = find(SETTINGS_AUTOSLEEP_MAX_CONTINUATIONS_FIELD);
+                final WebElement maxContInput = find(SETTINGS_AUTOSLEEP_MAX_CONTINUATIONS_INPUT);
+                UiHelper.scrollIntoView(maxContInput);
+                UiHelper.clickElement(this, maxContInput);
+                UiHelper.clearInput(this, maxContInput);
+                maxContInput.sendKeys("6", Keys.TAB);
+                UiHelper.waitForIdle(this);
+                final boolean highRejected = "true".equalsIgnoreCase(
+                        String.valueOf(maxContField.getDomProperty("invalid")));
+
+                UiHelper.scrollIntoView(maxContInput);
+                UiHelper.clickElement(this, maxContInput);
+                UiHelper.clearInput(this, maxContInput);
+                maxContInput.sendKeys("-1", Keys.TAB);
+                UiHelper.waitForIdle(this);
+                final boolean lowRejected = "true".equalsIgnoreCase(
+                        String.valueOf(maxContField.getDomProperty("invalid")));
+                maxContinuationsUiInvalidVerified = highRejected && lowRejected;
+
+                UiHelper.scrollIntoView(maxContInput);
+                UiHelper.clickElement(this, maxContInput);
+                UiHelper.clearInput(this, maxContInput);
+                maxContInput.sendKeys("3", Keys.TAB);
+                UiHelper.waitForIdle(this);
+                maxContInvalid = "true".equalsIgnoreCase(
+                        String.valueOf(maxContField.getDomProperty("invalid")));
+            } else {
+                maxContinuationsUiInvalidVerified = true;
+            }
+
             UiHelper.waitUntil(this, Duration.ofSeconds(6), "Existing toast to clear before Save Settings",
                     () -> !UiHelper.isDisplayedFast(NOTIFICATION_TOAST));
             UiHelper.clickVisible(this, SETTINGS_SAVE_BUTTON);
-            UiHelper.waitUntil(this, Duration.ofSeconds(10), "UI Auto-Sleep settings (enabled=true, threshold=77, ticketSwitch=120000, grace=12) to persist", () -> {
+            UiHelper.waitUntil(this, Duration.ofSeconds(10), "UI Auto-Sleep settings (enabled=true, threshold=77, ticketSwitch=120000, grace=12, maxCont=3) to persist", () -> {
                 final TeamApiClient.SleepinessOverview cur = TeamApiClient.fetchSleepinessOverview();
                 return cur.enabled() == !initialOverview.enabled()
                         && cur.threshold() == 77
                         && (!initialOverview.supportsTicketSwitchCap() || cur.ticketSwitchSoftCapTokens() == 120_000)
-                        && (!initialOverview.supportsGraceSeconds() || cur.graceSeconds() == 12);
+                        && (!initialOverview.supportsGraceSeconds() || cur.graceSeconds() == 12)
+                        && (!initialOverview.supportsMaxAutoContinuations() || cur.maxAutoContinuations() == 3);
             });
             UiHelper.waitForIdle(this);
             final TeamApiClient.SleepinessOverview afterSave = TeamApiClient.fetchSleepinessOverview();
             uiNonMultipleOfFiveSavedVerified = !fieldInvalid
                     && !ticketSwitchInvalid
                     && !graceInvalid
+                    && !maxContInvalid
                     && afterSave.enabled() == !initialOverview.enabled()
                     && afterSave.threshold() == 77
                     && (!initialOverview.supportsTicketSwitchCap() || afterSave.ticketSwitchSoftCapTokens() == 120_000)
-                    && (!initialOverview.supportsGraceSeconds() || afterSave.graceSeconds() == 12);
+                    && (!initialOverview.supportsGraceSeconds() || afterSave.graceSeconds() == 12)
+                    && (!initialOverview.supportsMaxAutoContinuations() || afterSave.maxAutoContinuations() == 3);
 
-            // 3. Verify /api/v1/config/yaml includes updated autoSleep section (incl. BT-61 soft-cap, BT-69 ticket-switch cap, BT-73 graceSeconds)
+            // 3. Verify /api/v1/config/yaml includes updated autoSleep section (incl. BT-61 soft-cap, BT-69 ticket-switch cap, BT-73 graceSeconds, BT-81 maxAutoContinuations)
             final TeamApiClient.ApiResult yamlRes = TeamApiClient.fetchConfigYamlRaw();
             final String yaml = yamlRes.body();
             yamlSyncVerified = yamlRes.statusCode() == 200
@@ -283,9 +342,11 @@ public class AutoSleep extends Leaf {
                     && (!initialOverview.supportsTicketSwitchCap()
                             || yaml.contains("ticketSwitchSoftCapTokens: 120000"))
                     && (!initialOverview.supportsGraceSeconds()
-                            || yaml.contains("graceSeconds: 12"));
+                            || yaml.contains("graceSeconds: 12"))
+                    && (!initialOverview.supportsMaxAutoContinuations()
+                            || yaml.contains("maxAutoContinuations: 3"));
 
-            // 4. Restore UI controls back to initial sandbox defaults (OFF, 80, 100000, 5) and Save Settings
+            // 4. Restore UI controls back to initial sandbox defaults (OFF, 80, 100000, 5, 2) and Save Settings
             UiHelper.scrollIntoView(find(SETTINGS_AUTOSLEEP_ENABLED));
             UiHelper.clickVisible(this, SETTINGS_AUTOSLEEP_ENABLED);
             UiHelper.waitUntil(this, Duration.ofSeconds(5), "Auto-sleep checkbox to toggle back off",
@@ -311,6 +372,14 @@ public class AutoSleep extends Leaf {
                 restoreGrace.sendKeys(String.valueOf(initialOverview.graceSeconds()), Keys.TAB);
                 UiHelper.waitForIdle(this);
             }
+            if (initialOverview.supportsMaxAutoContinuations()) {
+                final WebElement restoreMaxCont = find(SETTINGS_AUTOSLEEP_MAX_CONTINUATIONS_INPUT);
+                UiHelper.scrollIntoView(restoreMaxCont);
+                UiHelper.clickElement(this, restoreMaxCont);
+                UiHelper.clearInput(this, restoreMaxCont);
+                restoreMaxCont.sendKeys(String.valueOf(initialOverview.maxAutoContinuations()), Keys.TAB);
+                UiHelper.waitForIdle(this);
+            }
             UiHelper.waitUntil(this, Duration.ofSeconds(8), "Settings saved toast to clear before restoring defaults",
                     () -> !UiHelper.isDisplayedFast(NOTIFICATION_TOAST));
             UiHelper.clickVisible(this, SETTINGS_SAVE_BUTTON);
@@ -321,7 +390,9 @@ public class AutoSleep extends Leaf {
                         && (!initialOverview.supportsTicketSwitchCap()
                                 || cur.ticketSwitchSoftCapTokens() == initialOverview.ticketSwitchSoftCapTokens())
                         && (!initialOverview.supportsGraceSeconds()
-                                || cur.graceSeconds() == initialOverview.graceSeconds());
+                                || cur.graceSeconds() == initialOverview.graceSeconds())
+                        && (!initialOverview.supportsMaxAutoContinuations()
+                                || cur.maxAutoContinuations() == initialOverview.maxAutoContinuations());
             });
             UiHelper.waitForIdle(this);
             final TeamApiClient.SleepinessOverview afterRestore = TeamApiClient.fetchSleepinessOverview();
@@ -330,7 +401,9 @@ public class AutoSleep extends Leaf {
                     && (!initialOverview.supportsTicketSwitchCap()
                             || afterRestore.ticketSwitchSoftCapTokens() == initialOverview.ticketSwitchSoftCapTokens())
                     && (!initialOverview.supportsGraceSeconds()
-                            || afterRestore.graceSeconds() == initialOverview.graceSeconds());
+                            || afterRestore.graceSeconds() == initialOverview.graceSeconds())
+                    && (!initialOverview.supportsMaxAutoContinuations()
+                            || afterRestore.maxAutoContinuations() == initialOverview.maxAutoContinuations());
             if (uiRestoreVerified) {
                 mutatedConfig = false;
             }
@@ -372,6 +445,10 @@ public class AutoSleep extends Leaf {
             assertEquals(String.valueOf(initialOverview.graceSeconds()), uiGraceSeconds,
                     "Settings auto-sleep grace window field disagrees with /api/v1/sleepiness");
         }
+        if (initialOverview.supportsMaxAutoContinuations()) {
+            assertEquals(String.valueOf(initialOverview.maxAutoContinuations()), uiMaxContinuations,
+                    "Settings auto-sleep max auto-continuations field disagrees with /api/v1/sleepiness");
+        }
         assertTrue(fleetAgentsValid,
                 "GET /api/v1/sleepiness agents list disagrees with /api/v1/health or has out-of-range scores");
         assertTrue(perAgentEndpointVerified,
@@ -380,13 +457,15 @@ public class AutoSleep extends Leaf {
                 "GET /api/v1/agents/{ws}/nonexistent-role/sleepiness did not return HTTP 400/404");
         if (sandboxExercised) {
             assertTrue(sandboxDefaultsVerified,
-                    "Sandbox :8090 must default Auto-Sleep enabled=false and threshold=80");
+                    "Sandbox :8090 must default Auto-Sleep enabled=false, threshold=80, grace=5, maxAutoContinuations=2");
             assertTrue(negativeBoundsRejected,
-                    "POST /api/v1/sleepiness/config must reject out-of-range thresholds (40/49/96/99) with HTTP 400 and zero mutation");
+                    "POST /api/v1/sleepiness/config must reject out-of-range values with HTTP 400 and zero mutation");
+            assertTrue(maxContinuationsUiInvalidVerified,
+                    "BT-81 Settings maxAutoContinuations field must mark out-of-range values (-1 and 6) invalid");
             assertTrue(uiNonMultipleOfFiveSavedVerified,
-                    "Settings UI failed to validate/persist Auto-Sleep ON + non-multiple-of-5 threshold 77");
+                    "Settings UI failed to validate/persist Auto-Sleep ON + threshold 77 + maxAutoContinuations 3");
             assertTrue(yamlSyncVerified,
-                    "GET /api/v1/config/yaml did not reflect updated autoSleep threshold 77");
+                    "GET /api/v1/config/yaml did not reflect updated autoSleep threshold 77 / maxAutoContinuations 3");
             assertTrue(uiRestoreVerified,
                     "Settings UI did not restore initial Auto-Sleep defaults cleanly");
         }
@@ -397,7 +476,15 @@ public class AutoSleep extends Leaf {
 
         if (mutatedConfig && null != initialOverview) {
             try {
-                if (initialOverview.supportsGraceSeconds()) {
+                if (initialOverview.supportsMaxAutoContinuations()) {
+                    TeamApiClient.updateSleepinessConfigRaw(Map.of(
+                            "enabled", initialOverview.enabled(),
+                            "threshold", initialOverview.threshold(),
+                            "contextSoftCapTokens", initialOverview.contextSoftCapTokens(),
+                            "ticketSwitchSoftCapTokens", initialOverview.ticketSwitchSoftCapTokens(),
+                            "graceSeconds", initialOverview.graceSeconds(),
+                            "maxAutoContinuations", initialOverview.maxAutoContinuations()));
+                } else if (initialOverview.supportsGraceSeconds()) {
                     TeamApiClient.updateSleepinessConfigRaw(Map.of(
                             "enabled", initialOverview.enabled(),
                             "threshold", initialOverview.threshold(),

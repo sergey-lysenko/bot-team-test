@@ -97,6 +97,9 @@ public record Locators() {
     public static final String AGENT_STATUS_PILL = "Agent Status Pill";
     public static final String AGENT_SLEEPINESS_BADGE = "Agent Sleepiness Badge";
     public static final String AGENT_AUTOSLEEP_COUNTDOWN = "Agent Autosleep Countdown";
+    public static final String AGENT_AUTOSLEEP_FIRST_TURN_BADGE = "Agent Autosleep First Turn Badge";
+    public static final String AGENT_AUTOSLEEP_CONTINUE_BADGE = "Agent Autosleep Continue Badge";
+    public static final String AGENT_SYSTEM_NOTICE = "Agent System Notice";
     public static final String AGENT_REPO_LABEL = "Agent Repo Label";
     public static final String AGENT_GIT_STATUS_BAR = "Agent Git Status Bar";
     public static final String AGENT_GIT_STATUS = "Agent Git Status";
@@ -303,6 +306,7 @@ public record Locators() {
     public static final String RUNS_QUOTA_RAW_BUTTON = "Runs Quota Raw Button";
     public static final String RUNS_AGENT_ROLLUP = "Runs Agent Rollup";
     public static final String RUNS_AGENT_ROW = "Runs Agent Row";
+    public static final String RUNS_FIRST_TURN_AUTOSLEEP_SUMMARY = "Runs First Turn Autosleep Summary";
     public static final String RUNS_GRID = "Runs Grid";
     public static final String RUNS_ALL_GRIDS = "Runs All Grids";
 
@@ -333,6 +337,8 @@ public record Locators() {
     public static final String SETTINGS_AUTOSLEEP_TICKET_SWITCH_INPUT = "Settings Autosleep TicketSwitch Input";
     public static final String SETTINGS_AUTOSLEEP_GRACE_FIELD = "Settings Autosleep Grace Field";
     public static final String SETTINGS_AUTOSLEEP_GRACE_INPUT = "Settings Autosleep Grace Input";
+    public static final String SETTINGS_AUTOSLEEP_MAX_CONTINUATIONS_FIELD = "Settings Autosleep Max Continuations Field";
+    public static final String SETTINGS_AUTOSLEEP_MAX_CONTINUATIONS_INPUT = "Settings Autosleep Max Continuations Input";
     public static final String SETTINGS_GIT_DRIFT_FIELD = "Settings Git Drift Field";
     public static final String SETTINGS_GIT_DRIFT_INPUT = "Settings Git Drift Input";
     public static final String SETTINGS_QUOTA_ENABLED = "Settings Quota Enabled";

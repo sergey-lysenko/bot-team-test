@@ -91,6 +91,9 @@ Agent Composer Input==(//div[contains(@class, 'bt-col') and .//vaadin-combo-box]
 Agent Status Pill==//div[contains(@class, 'bt-col') and .//vaadin-combo-box]//span[contains(@class, 'bt-pill') and (normalize-space(.)='Awake' or starts-with(normalize-space(.), 'Running'))]
 Agent Sleepiness Badge==//div[contains(@class, 'bt-col') and .//vaadin-combo-box]//span[@data-testid='agent-sleepiness-badge']
 Agent Autosleep Countdown==//div[contains(@class, 'bt-col') and .//vaadin-combo-box]//div[@data-testid='agent-autosleep-countdown']
+Agent Autosleep First Turn Badge==//div[contains(@class, 'bt-col') and .//vaadin-combo-box]//span[@data-testid='agent-autosleep-first-turn-badge']
+Agent Autosleep Continue Badge==//div[contains(@class, 'bt-col') and .//vaadin-combo-box]//span[@data-testid='agent-autosleep-continue-badge']
+Agent System Notice==//div[contains(@class, 'bt-col') and .//vaadin-combo-box]//div[@data-testid='agent-system-notice']
 Agent Repo Label==//div[contains(@class, 'bt-col') and .//vaadin-combo-box]//span[contains(@class, 'bt-mono')]
 Agent Git Status Bar==//div[contains(@class, 'bt-col') and .//vaadin-combo-box]//vaadin-horizontal-layout[@data-testid='agent-git-status-bar']
 Agent Git Status==//div[contains(@class, 'bt-col') and .//vaadin-combo-box]//span[@data-testid='agent-git-status']
@@ -297,6 +300,7 @@ Runs Quota Chart==//div[@data-testid='runs-quota-chart']
 Runs Quota Raw Button==//vaadin-button[@data-testid='runs-quota-raw-btn']
 Runs Agent Rollup==//div[@data-testid='runs-agent-rollup']
 Runs Agent Row==//tr[starts-with(@data-testid, 'runs-agent-row-')]
+Runs First Turn Autosleep Summary==//span[@data-testid='runs-first-turn-autosleep-summary']
 Runs Grid==(//vaadin-grid)[1]
 Runs All Grids==//vaadin-grid
 
@@ -327,6 +331,8 @@ Settings Autosleep TicketSwitch Field==//vaadin-integer-field[@data-testid='sett
 Settings Autosleep TicketSwitch Input==//vaadin-integer-field[@data-testid='settings-autosleep-ticket-switch-cap']//input
 Settings Autosleep Grace Field==//vaadin-integer-field[@data-testid='settings-autosleep-grace-seconds']
 Settings Autosleep Grace Input==//vaadin-integer-field[@data-testid='settings-autosleep-grace-seconds']//input
+Settings Autosleep Max Continuations Field==//vaadin-integer-field[@data-testid='settings-autosleep-max-continuations']
+Settings Autosleep Max Continuations Input==//vaadin-integer-field[@data-testid='settings-autosleep-max-continuations']//input
 Settings Git Drift Field==//vaadin-integer-field[@data-testid='settings-git-drift-threshold']
 Settings Git Drift Input==//vaadin-integer-field[@data-testid='settings-git-drift-threshold']//input
 Settings Quota Enabled==//vaadin-checkbox[@data-testid='settings-quota-enabled']

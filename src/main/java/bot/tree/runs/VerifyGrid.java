@@ -21,6 +21,7 @@ import java.util.Set;
 import static bot.shared.Locators.NAVBAR_QUOTA_PILL;
 import static bot.shared.Locators.RUNS_AGENT_ROLLUP;
 import static bot.shared.Locators.RUNS_ALL_GRIDS;
+import static bot.shared.Locators.RUNS_FIRST_TURN_AUTOSLEEP_SUMMARY;
 import static bot.shared.Locators.RUNS_GRID;
 import static bot.shared.Locators.RUNS_METRIC_CARD;
 import static bot.shared.Locators.RUNS_QUOTA_BAR_5H;
@@ -80,6 +81,12 @@ public class VerifyGrid extends Leaf {
     private boolean memoryByteHealthPrintVerified = false;
     private String memoryByteHealthDiagnostic = "";
 
+    private boolean firstTurnAutoSleepFeaturePresent = false;
+    private boolean firstTurnAutoSleepApiVerified = false;
+    private boolean firstTurnAutoSleepUiVerified = false;
+    private boolean firstTurnAutoSleepPrintVerified = false;
+    private String firstTurnAutoSleepDiagnostic = "";
+
     @Override
     public final void action() throws SafeguardException {
 
@@ -108,6 +115,11 @@ public class VerifyGrid extends Leaf {
         memoryByteHealthUiVerified = false;
         memoryByteHealthPrintVerified = false;
         memoryByteHealthDiagnostic = "";
+        firstTurnAutoSleepFeaturePresent = false;
+        firstTurnAutoSleepApiVerified = false;
+        firstTurnAutoSleepUiVerified = false;
+        firstTurnAutoSleepPrintVerified = false;
+        firstTurnAutoSleepDiagnostic = "";
 
         buttonsPresent = UiHelper.isPresentFast(RUNS_REFRESH_BUTTON)
                 && UiHelper.isPresentFast(RUNS_USAGE_BUTTON);
@@ -174,6 +186,53 @@ public class VerifyGrid extends Leaf {
                 memoryByteHealthDiagnostic = "api=" + memoryByteHealthApiVerified
                         + ", ui=" + uiCheck
                         + ", print=" + memoryByteHealthPrintVerified;
+            }
+
+            // BT-81 First-Turn Auto-Sleep rollup, KPI attribute, summary badge, and print contracts
+            final JsonNode summaryNode = rollupRes.json().path("summary");
+            if (summaryNode.has("firstTurnAutoSleepCount")) {
+                firstTurnAutoSleepFeaturePresent = true;
+                final int summaryFt = summaryNode.path("firstTurnAutoSleepCount").asInt(-1);
+                final int retiredWithRuns = rollupRes.json().path("retiredAgentsWithRuns").asInt(0);
+                int agentFtSum = 0;
+                boolean allAgentsHaveFtField = true;
+                for (final JsonNode a : agents) {
+                    if (!a.has("firstTurnAutoSleepCount") || a.path("firstTurnAutoSleepCount").asInt(-1) < 0) {
+                        allAgentsHaveFtField = false;
+                    } else {
+                        agentFtSum += a.path("firstTurnAutoSleepCount").asInt(0);
+                    }
+                }
+                final boolean sumMatches = retiredWithRuns == 0
+                        ? (agentFtSum == summaryFt)
+                        : (agentFtSum <= summaryFt);
+                firstTurnAutoSleepApiVerified = summaryFt >= 0 && allAgentsHaveFtField && sumMatches;
+
+                final String uiFtAttr = readStatsGridFirstTurnCountAttr();
+                final boolean summaryBadgeVisible = UiHelper.isDisplayedFast(RUNS_FIRST_TURN_AUTOSLEEP_SUMMARY);
+                final boolean badgeMatches = summaryFt > 0 ? summaryBadgeVisible : !summaryBadgeVisible;
+                firstTurnAutoSleepUiVerified = String.valueOf(summaryFt).equals(uiFtAttr) && badgeMatches;
+
+                final boolean printRunsOk = printRes.statusCode() == 200
+                        && (summaryFt > 0
+                                ? printRes.body().contains("1st-turn auto-sleep")
+                                : !printRes.body().contains("print-first-turn-autosleep-badge"));
+                boolean printSessionOk = true;
+                final TeamApiClient.SleepinessOverview sleepOv = TeamApiClient.fetchSleepinessOverview();
+                for (final TeamApiClient.AgentSleepinessSnapshot ag : sleepOv.agents()) {
+                    if (null != ag.sessionId() && !ag.sessionId().isBlank()) {
+                        final TeamApiClient.ApiResult sessPrint = TeamApiClient.fetchPrintSessionRaw(ag.sessionId());
+                        printSessionOk = sessPrint.statusCode() == 200
+                                && sessPrint.body().contains("Session Status")
+                                && sessPrint.body().contains("Messages");
+                        break;
+                    }
+                }
+                firstTurnAutoSleepPrintVerified = printRunsOk && printSessionOk;
+                firstTurnAutoSleepDiagnostic = "summaryFt=" + summaryFt + ", agentFtSum=" + agentFtSum
+                        + ", retired=" + retiredWithRuns + ", uiAttr=" + uiFtAttr
+                        + ", badgeVisible=" + summaryBadgeVisible + ", printRuns=" + printRunsOk
+                        + ", printSession=" + printSessionOk;
             }
         }
 
@@ -337,6 +396,14 @@ public class VerifyGrid extends Leaf {
             assertTrue(memoryByteHealthPrintVerified,
                     "BT-76 /api/print/runs missing print-memory-health table or KB badges: " + memoryByteHealthDiagnostic);
         }
+        if (firstTurnAutoSleepFeaturePresent) {
+            assertTrue(firstTurnAutoSleepApiVerified,
+                    "BT-81 /api/v1/runs/rollup firstTurnAutoSleepCount contract failed: " + firstTurnAutoSleepDiagnostic);
+            assertTrue(firstTurnAutoSleepUiVerified,
+                    "BT-81 /runs data-first-turn-autosleep-count or summary badge parity failed: " + firstTurnAutoSleepDiagnostic);
+            assertTrue(firstTurnAutoSleepPrintVerified,
+                    "BT-81 /api/print/runs or /api/print/session contract failed: " + firstTurnAutoSleepDiagnostic);
+        }
         return true;
     }
 
@@ -445,6 +512,17 @@ public class VerifyGrid extends Leaf {
             return raw == null ? "FAIL:null" : String.valueOf(raw);
         }
         return "FAIL:no-js";
+    }
+
+    private static String readStatsGridFirstTurnCountAttr() {
+
+        if (null != Base.exec && Base.exec.wd() instanceof final JavascriptExecutor js) {
+            final Object raw = js.executeScript(
+                    "const grid = document.querySelector('.dashboard-stats-grid');"
+                            + "return grid ? grid.getAttribute('data-first-turn-autosleep-count') : null;");
+            return raw == null ? "" : String.valueOf(raw);
+        }
+        return "";
     }
 
     private static String safeText(final WebElement el) {
