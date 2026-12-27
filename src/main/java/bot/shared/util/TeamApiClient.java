@@ -419,13 +419,23 @@ public record TeamApiClient() {
             boolean fixtureActive) {
     }
 
+    public record BucketPacingSnapshot(
+            Integer actualPct,
+            Double expectedPct,
+            Double paceDeltaPct,
+            String status,
+            boolean willExhaustBeforeReset) {
+    }
+
     public record QuotaOverviewSnapshot(
             QuotaConfigSnapshot config,
             boolean hasLatest,
             Integer latestWeeklyPct,
             Integer latest5hPct,
             String worstStatus,
-            String lastAttemptError) {
+            String lastAttemptError,
+            BucketPacingSnapshot weeklyPacing,
+            BucketPacingSnapshot fiveHPacing) {
     }
 
     public static HealthSnapshot fetchHealth() {
@@ -1132,10 +1142,70 @@ public record TeamApiClient() {
         );
     }
 
+    public static BucketPacingSnapshot parseBucketPacing(final JsonNode node) {
+
+        if (null == node || node.isMissingNode() || node.isNull()) {
+            return null;
+        }
+        final Integer actual = node.has("actualPct") && !node.path("actualPct").isNull()
+                ? node.path("actualPct").asInt()
+                : null;
+        final Double expected = node.has("expectedPct") && !node.path("expectedPct").isNull()
+                ? node.path("expectedPct").asDouble()
+                : null;
+        final Double delta = node.has("paceDeltaPct") && !node.path("paceDeltaPct").isNull()
+                ? node.path("paceDeltaPct").asDouble()
+                : null;
+        final String status = node.path("status").asText("");
+        final boolean willExhaust = node.path("willExhaustBeforeReset").asBoolean(false);
+        return new BucketPacingSnapshot(actual, expected, delta, status, willExhaust);
+    }
+
+    public static String expectedResetAwareQuotaStatus(final BucketPacingSnapshot b) {
+
+        if (null == b || null == b.actualPct()) {
+            return "UNKNOWN";
+        }
+        final int actual = Math.max(0, Math.min(100, b.actualPct()));
+        if (actual <= 0) {
+            return "CRITICAL";
+        }
+        final boolean knownPace = null != b.paceDeltaPct() && Double.isFinite(b.paceDeltaPct());
+        if (actual <= 15 && (!knownPace || b.paceDeltaPct() < 0.0 || b.willExhaustBeforeReset())) {
+            return "CRITICAL";
+        }
+        if (!knownPace) {
+            return "ON_PACE";
+        }
+        if (b.paceDeltaPct() < -15.0) {
+            return "CRITICAL";
+        }
+        if (b.paceDeltaPct() < -5.0) {
+            return "HOT";
+        }
+        if (b.paceDeltaPct() >= 5.0) {
+            return "SURPLUS";
+        }
+        return "ON_PACE";
+    }
+
+    public static String expectedQuotaToneClass(final String status) {
+
+        if (null == status) {
+            return "";
+        }
+        return switch (status) {
+            case "CRITICAL" -> "err";
+            case "HOT" -> "warn";
+            case "SURPLUS", "ON_PACE" -> "ok";
+            default -> "";
+        };
+    }
+
     public static QuotaOverviewSnapshot parseQuotaOverview(final JsonNode root) {
 
         if (null == root) {
-            return new QuotaOverviewSnapshot(parseQuotaConfig(null), false, null, null, "", "");
+            return new QuotaOverviewSnapshot(parseQuotaConfig(null), false, null, null, "", "", null, null);
         }
         final QuotaConfigSnapshot cfg = parseQuotaConfig(root.path("config"));
         final JsonNode latest = root.path("latest");
@@ -1146,9 +1216,12 @@ public record TeamApiClient() {
         final Integer fiveH = hasLatest && latest.has("gemini5hPct") && !latest.path("gemini5hPct").isNull()
                 ? latest.path("gemini5hPct").asInt()
                 : null;
-        final String worstStatus = root.path("pacing").path("worstStatus").asText("");
+        final JsonNode pacing = root.path("pacing");
+        final String worstStatus = pacing.path("worstStatus").asText("");
         final String lastErr = root.path("lastAttemptError").isNull() ? "" : root.path("lastAttemptError").asText("");
-        return new QuotaOverviewSnapshot(cfg, hasLatest, weekly, fiveH, worstStatus, lastErr);
+        final BucketPacingSnapshot weeklyPacing = parseBucketPacing(pacing.path("geminiWeekly"));
+        final BucketPacingSnapshot fiveHPacing = parseBucketPacing(pacing.path("gemini5h"));
+        return new QuotaOverviewSnapshot(cfg, hasLatest, weekly, fiveH, worstStatus, lastErr, weeklyPacing, fiveHPacing);
     }
 
     public static ApiResult retirePersonaRaw(

@@ -205,10 +205,13 @@ public class VerifyGrid extends Leaf {
                                 && UiHelper.isPresentFast(RUNS_QUOTA_CHART)
                                 && UiHelper.isPresentFast(RUNS_QUOTA_RAW_BUTTON));
                 final boolean pillOk = ov.hasLatest() ? pillVisible : !pillVisible;
-                quotaVisibilityParityVerified = UiHelper.isDisplayedFast(RUNS_QUOTA_PANEL) && barsAndChartOk && pillOk;
+                final boolean toneParityOk = !ov.hasLatest() || verifyQuotaToneParity(ov, health.isSandbox());
+                quotaVisibilityParityVerified = UiHelper.isDisplayedFast(RUNS_QUOTA_PANEL)
+                        && barsAndChartOk && pillOk && toneParityOk;
                 quotaVisibilityDiagnostic = "enabled(hasLatest=" + ov.hasLatest() + "): panel="
                         + UiHelper.isDisplayedFast(RUNS_QUOTA_PANEL)
-                        + ", pill=" + pillVisible + ", barsChart=" + barsAndChartOk;
+                        + ", pill=" + pillVisible + ", barsChart=" + barsAndChartOk
+                        + ", toneParity=" + toneParityOk;
             }
 
             if (health.isSandbox()) {
@@ -354,6 +357,46 @@ public class VerifyGrid extends Leaf {
             }
             mutatedQuotaEnabled = false;
         }
+    }
+
+    private static boolean verifyQuotaToneParity(
+            final TeamApiClient.QuotaOverviewSnapshot ov,
+            final boolean enforceResetAwareFloor) {
+
+        if (enforceResetAwareFloor) {
+            if (null != ov.weeklyPacing() && null != ov.weeklyPacing().actualPct()) {
+                final String expected = TeamApiClient.expectedResetAwareQuotaStatus(ov.weeklyPacing());
+                if (!expected.equals(ov.weeklyPacing().status())) {
+                    return false;
+                }
+            }
+            if (null != ov.fiveHPacing() && null != ov.fiveHPacing().actualPct()) {
+                final String expected = TeamApiClient.expectedResetAwareQuotaStatus(ov.fiveHPacing());
+                if (!expected.equals(ov.fiveHPacing().status())) {
+                    return false;
+                }
+            }
+        }
+        if (null == Base.exec || !(Base.exec.wd() instanceof final JavascriptExecutor js)) {
+            return true;
+        }
+        final String expectedPillTone = TeamApiClient.expectedQuotaToneClass(ov.worstStatus());
+        final String expectedWeeklyTone = null == ov.weeklyPacing()
+                ? "" : TeamApiClient.expectedQuotaToneClass(ov.weeklyPacing().status());
+        final String expected5hTone = null == ov.fiveHPacing()
+                ? "" : TeamApiClient.expectedQuotaToneClass(ov.fiveHPacing().status());
+        final Object raw = js.executeScript("""
+                const checkClass = (el, cls) => !cls || (el && el.classList && el.classList.contains(cls));
+                const pill = document.querySelector('[data-testid="navbar-quota-pill"]');
+                const wFill = document.querySelector('[data-testid="runs-quota-bar-weekly"] .bt-quota-fill');
+                const hFill = document.querySelector('[data-testid="runs-quota-bar-5h"] .bt-quota-fill');
+                const pillStatusOk = !arguments[3] || (pill && pill.getAttribute('data-quota-status') === arguments[3]);
+                return pillStatusOk
+                    && checkClass(pill, arguments[0])
+                    && checkClass(wFill, arguments[1])
+                    && checkClass(hFill, arguments[2]);
+                """, expectedPillTone, expectedWeeklyTone, expected5hTone, ov.worstStatus());
+        return Boolean.TRUE.equals(raw);
     }
 
     private static String inspectMemoryHealthBadges() {

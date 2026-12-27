@@ -460,15 +460,37 @@ class SuiteGuardrailTest {
         final var quotaOv = TeamApiClient.parseQuotaOverview(mapper.readTree(
                 "{\"config\":{\"enabled\":true,\"sampleOnRunEnd\":true,\"pollMinutes\":12,\"cooldownSeconds\":15,"
                         + "\"llmCmd\":\"agy\",\"cliSupported\":true,\"sandboxProfile\":false,\"fixtureActive\":true},"
-                        + "\"latest\":{\"geminiWeeklyPct\":74,\"gemini5hPct\":60},"
-                        + "\"pacing\":{\"worstStatus\":\"HOT\"},\"lastAttemptError\":null}"));
+                        + "\"latest\":{\"geminiWeeklyPct\":13,\"gemini5hPct\":16},"
+                        + "\"pacing\":{\"worstStatus\":\"SURPLUS\","
+                        + "\"geminiWeekly\":{\"actualPct\":13,\"expectedPct\":0.4,\"paceDeltaPct\":12.6,\"status\":\"SURPLUS\",\"willExhaustBeforeReset\":false},"
+                        + "\"gemini5h\":{\"actualPct\":16,\"expectedPct\":8.3,\"paceDeltaPct\":7.7,\"status\":\"SURPLUS\",\"willExhaustBeforeReset\":false}},"
+                        + "\"lastAttemptError\":null}"));
         assertTrue(quotaOv.config().enabled());
         assertTrue(quotaOv.config().sampleOnRunEnd());
         assertEquals(12, quotaOv.config().pollMinutes());
         assertTrue(quotaOv.hasLatest());
-        assertEquals(74, quotaOv.latestWeeklyPct());
-        assertEquals(60, quotaOv.latest5hPct());
-        assertEquals("HOT", quotaOv.worstStatus());
+        assertEquals(13, quotaOv.latestWeeklyPct());
+        assertEquals(16, quotaOv.latest5hPct());
+        assertEquals("SURPLUS", quotaOv.worstStatus());
+        assertNotNull(quotaOv.weeklyPacing());
+        assertEquals("SURPLUS", TeamApiClient.expectedResetAwareQuotaStatus(quotaOv.weeklyPacing()));
+        assertEquals("ok", TeamApiClient.expectedQuotaToneClass("SURPLUS"));
+        assertEquals("ok", TeamApiClient.expectedQuotaToneClass("ON_PACE"));
+        assertEquals("warn", TeamApiClient.expectedQuotaToneClass("HOT"));
+        assertEquals("err", TeamApiClient.expectedQuotaToneClass("CRITICAL"));
+        // BT-79 reset- and runway-aware low-remaining classification matrix
+        assertEquals("CRITICAL", TeamApiClient.expectedResetAwareQuotaStatus(
+                new TeamApiClient.BucketPacingSnapshot(14, 22.7, -8.7, "CRITICAL", false)));
+        assertEquals("CRITICAL", TeamApiClient.expectedResetAwareQuotaStatus(
+                new TeamApiClient.BucketPacingSnapshot(12, 10.0, 2.0, "CRITICAL", true)));
+        assertEquals("CRITICAL", TeamApiClient.expectedResetAwareQuotaStatus(
+                new TeamApiClient.BucketPacingSnapshot(0, 0.0, 0.0, "CRITICAL", false)));
+        assertEquals("CRITICAL", TeamApiClient.expectedResetAwareQuotaStatus(
+                new TeamApiClient.BucketPacingSnapshot(13, null, null, "CRITICAL", false)));
+        assertEquals("ON_PACE", TeamApiClient.expectedResetAwareQuotaStatus(
+                new TeamApiClient.BucketPacingSnapshot(15, 15.0, 0.0, "ON_PACE", false)));
+        assertEquals("ON_PACE", TeamApiClient.expectedResetAwareQuotaStatus(
+                new TeamApiClient.BucketPacingSnapshot(16, 20.0, -4.0, "ON_PACE", true)));
         assertEquals("", quotaOv.lastAttemptError());
 
         final var opProfile = TeamApiClient.parseOperatorProfile(mapper.readTree(
