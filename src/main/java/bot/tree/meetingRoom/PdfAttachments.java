@@ -22,10 +22,17 @@ import java.util.Map;
 
 import static bot.shared.Locators.IMAGE_LIGHTBOX;
 import static bot.shared.Locators.IMAGE_LIGHTBOX_CLOSE_BUTTON;
+import static bot.shared.Locators.MARKDOWN_LIGHTBOX;
+import static bot.shared.Locators.MARKDOWN_LIGHTBOX_CLOSE_BUTTON;
+import static bot.shared.Locators.MARKDOWN_LIGHTBOX_CODE;
+import static bot.shared.Locators.MARKDOWN_LIGHTBOX_COPY_BUTTON;
+import static bot.shared.Locators.MARKDOWN_LIGHTBOX_DOWNLOAD_LINK;
+import static bot.shared.Locators.MARKDOWN_LIGHTBOX_META;
 import static bot.shared.Locators.MEETING_ATTACH_BUTTON;
 import static bot.shared.Locators.MEETING_ATTACH_CHIP;
 import static bot.shared.Locators.MEETING_ATTACH_FILE_INPUT;
 import static bot.shared.Locators.MEETING_ATTACH_IMAGE_THUMB;
+import static bot.shared.Locators.MEETING_ATTACH_MD_BADGE;
 import static bot.shared.Locators.MEETING_ATTACH_PDF_BADGE;
 import static bot.shared.Locators.MEETING_ATTACH_ZIP_BADGE;
 import static bot.shared.Locators.MEETING_CHANNEL_BY_ID;
@@ -45,15 +52,16 @@ import static bot.shared.util.UiHelper.descriptor;
 import static works.lysenko.util.func.core.Assertions.assertTrue;
 
 /**
- * Verifies {@code BT-36} PDF &amp; mixed image attachments plus {@code BT-80} ZIP archive attachments in
- * Meeting Room: checks attach controls read-only everywhere, and — on isolated DEV sandboxes
- * ({@code isSandbox()}) — creates a temporary scoped channel, attaches a structurally valid 1-page PDF,
- * a PNG, and a multi-entry ZIP via file picker, verifies cross-channel room-switch pending-attachment
- * isolation (no leak into {@code #general}, full restore of all 3 chips on return), sends a zero-wake
- * message, verifies rendered Markdown pills (no broken {@code <img>} for PDF or ZIP, valid {@code <img>}
- * for PNG), verifies clicking the rendered ZIP pill triggers direct download without opening a lightbox or
- * hijacking Vaadin Router, opens and closes both {@code pdf-lightbox} and {@code image-lightbox}, and
- * verifies standalone Print View HTML parity for PDF, ZIP, and PNG.
+ * Verifies {@code BT-36} PDF &amp; mixed image attachments, {@code BT-80} ZIP archive attachments, and
+ * {@code BT-83} Markdown ({@code .md}) attachments in Meeting Room: checks attach controls read-only
+ * everywhere, and — on isolated DEV sandboxes ({@code isSandbox()}) — creates a temporary scoped channel,
+ * attaches a structurally valid 1-page PDF, a PNG, a multi-entry ZIP, and a UTF-8 Markdown file with XSS
+ * sentinel via file picker, verifies cross-channel room-switch pending-attachment isolation (no leak into
+ * {@code #general}, full restore of all 4 chips on return), sends a zero-wake message, verifies rendered
+ * Markdown pills (no broken {@code <img>} for PDF, ZIP, or MD, valid {@code <img>} for PNG), verifies
+ * clicking the rendered ZIP pill triggers direct download without opening a lightbox or hijacking Vaadin
+ * Router, opens and closes {@code markdown-lightbox} (zero-XSS), {@code pdf-lightbox}, and
+ * {@code image-lightbox}, and verifies standalone Print View HTML parity for PDF, ZIP, Markdown, and PNG.
  */
 @SuppressWarnings("unused")
 public class PdfAttachments extends Leaf {
@@ -63,6 +71,7 @@ public class PdfAttachments extends Leaf {
     private static final byte[] VALID_ZIP = bot.tree.workspace.PdfAttachments.buildValidZip(Map.of(
             "README.md", "# QA BT-80 Meeting Room ZIP Verification\n".getBytes(StandardCharsets.UTF_8),
             "logs/room.log", "INFO room bundle ok\n".getBytes(StandardCharsets.UTF_8)));
+    private static final byte[] VALID_MARKDOWN = bot.tree.workspace.PdfAttachments.VALID_MARKDOWN;
     private static final byte[] VALID_PNG = new byte[]{
             (byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A,
             0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52,
@@ -77,12 +86,14 @@ public class PdfAttachments extends Leaf {
     private boolean attachControlsPresent = false;
     private boolean fileInputAcceptsPdf = false;
     private boolean fileInputAcceptsZip = false;
+    private boolean fileInputAcceptsMd = false;
 
     private boolean sandboxExercised = false;
     private boolean trayBadgesVerified = false;
     private boolean roomSwitchIsolationVerified = false;
     private boolean renderedAttachmentsVerified = false;
     private boolean zipLinkDownloadVerified = false;
+    private boolean mdLightboxVerified = false;
     private boolean pdfLightboxVerified = false;
     private boolean imageLightboxVerified = false;
     private boolean printViewVerified = false;
@@ -94,6 +105,7 @@ public class PdfAttachments extends Leaf {
     private Path tempPdfFile = null;
     private Path tempPngFile = null;
     private Path tempZipFile = null;
+    private Path tempMdFile = null;
 
     @Override
     public final void action() throws SafeguardException {
@@ -101,11 +113,13 @@ public class PdfAttachments extends Leaf {
         attachControlsPresent = false;
         fileInputAcceptsPdf = false;
         fileInputAcceptsZip = false;
+        fileInputAcceptsMd = false;
         sandboxExercised = false;
         trayBadgesVerified = false;
         roomSwitchIsolationVerified = false;
         renderedAttachmentsVerified = false;
         zipLinkDownloadVerified = false;
+        mdLightboxVerified = false;
         pdfLightboxVerified = false;
         imageLightboxVerified = false;
         printViewVerified = false;
@@ -116,6 +130,7 @@ public class PdfAttachments extends Leaf {
         tempPdfFile = null;
         tempPngFile = null;
         tempZipFile = null;
+        tempMdFile = null;
 
         UiHelper.dismissOverlays(this);
         UiHelper.waitUntil(this, Duration.ofSeconds(8), "Meeting Room attach controls to initialize",
@@ -127,6 +142,9 @@ public class PdfAttachments extends Leaf {
         final String acceptLower = null == accept ? "" : accept.toLowerCase(Locale.ROOT);
         fileInputAcceptsPdf = acceptLower.contains("application/pdf") && acceptLower.contains(".pdf");
         fileInputAcceptsZip = acceptLower.contains("application/zip") && acceptLower.contains(".zip");
+        fileInputAcceptsMd = acceptLower.contains("text/markdown")
+                && acceptLower.contains(".md")
+                && acceptLower.contains(".markdown");
 
         final TeamApiClient.HealthSnapshot health = TeamApiClient.fetchHealth();
         if (!health.isSandbox()) {
@@ -160,10 +178,11 @@ public class PdfAttachments extends Leaf {
                     () -> find(MEETING_HEADER).getText().contains("#" + createdRoomId));
             UiHelper.waitForIdle(this);
 
-            // 2. Attach PDF, PNG, and ZIP via Meeting Room file input
+            // 2. Attach PDF, PNG, ZIP, and Markdown via Meeting Room file input
             tempPdfFile = writeTempFile("qa-room-spec-", ".pdf", VALID_PDF);
             tempPngFile = writeTempFile("qa-room-shot-", ".png", VALID_PNG);
             tempZipFile = writeTempFile("qa-room-bundle-", ".zip", VALID_ZIP);
+            tempMdFile = writeTempFile("qa-room-notes-", ".md", VALID_MARKDOWN);
 
             UiHelper.findRaw(this, MEETING_ATTACH_FILE_INPUT).sendKeys(tempPdfFile.toAbsolutePath().toString());
             UiHelper.waitUntil(this, Duration.ofSeconds(10), "Meeting Room PDF badge chip to appear",
@@ -179,13 +198,20 @@ public class PdfAttachments extends Leaf {
                     () -> UiHelper.isDisplayedFast(MEETING_ATTACH_ZIP_BADGE)
                             && findAll(MEETING_ATTACH_CHIP, Duration.ZERO).size() == 3);
 
+            UiHelper.findRaw(this, MEETING_ATTACH_FILE_INPUT).sendKeys(tempMdFile.toAbsolutePath().toString());
+            UiHelper.waitUntil(this, Duration.ofSeconds(10), "Meeting Room MD badge chip to appear",
+                    () -> UiHelper.isDisplayedFast(MEETING_ATTACH_MD_BADGE)
+                            && findAll(MEETING_ATTACH_CHIP, Duration.ZERO).size() == 4);
+
             final String pdfUrl = attrOrEmpty(UiHelper.findRaw(this, MEETING_ATTACH_PDF_BADGE), "data-pdf-url");
             final String pngSrc = attrOrEmpty(UiHelper.findRaw(this, MEETING_ATTACH_IMAGE_THUMB), "src");
             final String zipUrl = attrOrEmpty(UiHelper.findRaw(this, MEETING_ATTACH_ZIP_BADGE), "data-zip-url");
             final String zipName = attrOrEmpty(UiHelper.findRaw(this, MEETING_ATTACH_ZIP_BADGE), "data-zip-name");
+            final String mdUrl = attrOrEmpty(UiHelper.findRaw(this, MEETING_ATTACH_MD_BADGE), "data-md-url");
             final String pdfId = extractUuid(pdfUrl);
             final String pngId = extractUuid(pngSrc);
             final String zipId = extractUuid(zipUrl);
+            final String mdId = extractUuid(mdUrl);
             if (!pdfId.isBlank()) {
                 attachmentIdsToClean.add(pdfId);
             }
@@ -195,28 +221,34 @@ public class PdfAttachments extends Leaf {
             if (!zipId.isBlank()) {
                 attachmentIdsToClean.add(zipId);
             }
+            if (!mdId.isBlank()) {
+                attachmentIdsToClean.add(mdId);
+            }
             final String pngPath = "/api/v1/attachments/" + pngId;
-            trayBadgesVerified = !pdfId.isBlank() && !pngId.isBlank() && !zipId.isBlank()
+            trayBadgesVerified = !pdfId.isBlank() && !pngId.isBlank() && !zipId.isBlank() && !mdId.isBlank()
                     && "ZIP".equalsIgnoreCase(UiHelper.findRaw(this, MEETING_ATTACH_ZIP_BADGE).getText().trim())
-                    && findAll(MEETING_ATTACH_CHIP, Duration.ZERO).size() == 3;
+                    && "MD".equalsIgnoreCase(UiHelper.findRaw(this, MEETING_ATTACH_MD_BADGE).getText().trim())
+                    && findAll(MEETING_ATTACH_CHIP, Duration.ZERO).size() == 4;
 
-            // 3. Cross-channel room-switch isolation: switching to #general clears tray; returning restores all 3 chips
+            // 3. Cross-channel room-switch isolation: switching to #general clears tray; returning restores all 4 chips
             UiHelper.clickVisible(this, generalLoc);
             UiHelper.waitUntil(this, Duration.ofSeconds(8), "Switch to #general to clear pending attachment tray",
                     () -> find(MEETING_HEADER).getText().contains("#general")
                             && findAll(MEETING_ATTACH_CHIP, Duration.ZERO).isEmpty());
             final boolean leakedIntoGeneral = !findAll(MEETING_ATTACH_CHIP, Duration.ZERO).isEmpty()
                     || UiHelper.isDisplayedFast(MEETING_ATTACH_PDF_BADGE)
-                    || UiHelper.isDisplayedFast(MEETING_ATTACH_ZIP_BADGE);
+                    || UiHelper.isDisplayedFast(MEETING_ATTACH_ZIP_BADGE)
+                    || UiHelper.isDisplayedFast(MEETING_ATTACH_MD_BADGE);
 
             UiHelper.clickVisible(this, roomLoc);
-            UiHelper.waitUntil(this, Duration.ofSeconds(8), "Switch back to BT-36/BT-80 room to restore pending attachments",
+            UiHelper.waitUntil(this, Duration.ofSeconds(8), "Switch back to BT-36/BT-80/BT-83 room to restore pending attachments",
                     () -> find(MEETING_HEADER).getText().contains("#" + createdRoomId)
                             && UiHelper.isDisplayedFast(MEETING_ATTACH_PDF_BADGE)
                             && UiHelper.isDisplayedFast(MEETING_ATTACH_ZIP_BADGE)
-                            && findAll(MEETING_ATTACH_CHIP, Duration.ZERO).size() == 3);
+                            && UiHelper.isDisplayedFast(MEETING_ATTACH_MD_BADGE)
+                            && findAll(MEETING_ATTACH_CHIP, Duration.ZERO).size() == 4);
             roomSwitchIsolationVerified = !leakedIntoGeneral
-                    && findAll(MEETING_ATTACH_CHIP, Duration.ZERO).size() == 3;
+                    && findAll(MEETING_ATTACH_CHIP, Duration.ZERO).size() == 4;
 
             // 4. Post message with zero selected targets (zero agent wake / zero LLM runs)
             if (!findAll(MEETING_ROSTER_SELECTED, Duration.ZERO).isEmpty()
@@ -228,7 +260,7 @@ public class PdfAttachments extends Leaf {
             final WebElement composer = find(MEETING_COMPOSER_INPUT);
             UiHelper.clickElement(this, composer);
             UiHelper.clearInput(this, composer);
-            composer.sendKeys("QA BT-36/BT-80 PDF, PNG and ZIP verification", Keys.TAB);
+            composer.sendKeys("QA BT-36/BT-80/BT-83 PDF, PNG, ZIP and Markdown verification", Keys.TAB);
             UiHelper.waitForIdle(this);
             UiHelper.clickVisible(this, MEETING_SEND_BUTTON);
 
@@ -236,19 +268,23 @@ public class PdfAttachments extends Leaf {
             final String pdfBrokenImgLoc = descriptor(MEETING_CHAT_ATTACHMENT_IMAGE, pdfUrl);
             final String zipLinkLoc = descriptor(MEETING_CHAT_ATTACHMENT_LINK, zipUrl);
             final String zipBrokenImgLoc = descriptor(MEETING_CHAT_ATTACHMENT_IMAGE, zipUrl);
+            final String mdLinkLoc = descriptor(MEETING_CHAT_ATTACHMENT_LINK, mdUrl);
+            final String mdBrokenImgLoc = descriptor(MEETING_CHAT_ATTACHMENT_IMAGE, mdUrl);
             final String pngImgLoc = descriptor(MEETING_CHAT_ATTACHMENT_IMAGE, pngPath);
 
-            UiHelper.waitUntil(this, Duration.ofSeconds(12), "Sent PDF, ZIP pills and PNG image to mount in Meeting Room chat",
+            UiHelper.waitUntil(this, Duration.ofSeconds(12), "Sent PDF, ZIP, MD pills and PNG image to mount in Meeting Room chat",
                     () -> findAll(MEETING_ATTACH_CHIP, Duration.ZERO).isEmpty()
                             && UiHelper.isPresentFast(pdfLinkLoc)
                             && UiHelper.isPresentFast(zipLinkLoc)
+                            && UiHelper.isPresentFast(mdLinkLoc)
                             && UiHelper.isPresentFast(pngImgLoc));
             // On 768x1024 narrow viewports after clicking a lower channel item, a single newly posted message
             // can render above the sticky navbar clip boundary; scroll it into view before checking isDisplayed().
             UiHelper.scrollIntoView(UiHelper.findRaw(this, pdfLinkLoc));
-            UiHelper.waitUntil(this, Duration.ofSeconds(8), "Sent PDF, ZIP pills and PNG image to render in Meeting Room chat",
+            UiHelper.waitUntil(this, Duration.ofSeconds(8), "Sent PDF, ZIP, MD pills and PNG image to render in Meeting Room chat",
                     () -> UiHelper.isDisplayedFast(pdfLinkLoc)
                             && UiHelper.isDisplayedFast(zipLinkLoc)
+                            && UiHelper.isDisplayedFast(mdLinkLoc)
                             && UiHelper.isDisplayedFast(pngImgLoc)
                             && readNaturalWidth(UiHelper.findRaw(this, pngImgLoc)) > 0);
 
@@ -257,15 +293,20 @@ public class PdfAttachments extends Leaf {
             final int pngNaturalWidth = readNaturalWidth(UiHelper.findRaw(this, pngImgLoc));
             final String zipLinkText = UiHelper.findRaw(this, zipLinkLoc).getText().trim();
             final boolean noBrokenZipImg = !UiHelper.isPresentFast(zipBrokenImgLoc);
+            final String mdLinkText = UiHelper.findRaw(this, mdLinkLoc).getText().trim();
+            final boolean noBrokenMdImg = !UiHelper.isPresentFast(mdBrokenImgLoc);
             renderedAttachmentsVerified = pdfLinkText.contains("\uD83D\uDCC4")
                     && pdfLinkText.contains(".pdf")
                     && noBrokenPdfImg
                     && zipLinkText.contains("\uD83D\uDCE6")
                     && zipLinkText.contains(".zip")
                     && noBrokenZipImg
+                    && mdLinkText.contains("\uD83D\uDCDD")
+                    && mdLinkText.contains(".md")
+                    && noBrokenMdImg
                     && pngNaturalWidth > 0;
             zeroAgentsWoken = TeamApiClient.fetchHealth().runningAgents() == 0;
-            UiHelper.assertNoHorizontalOverflow("Meeting Room with rendered PDF and ZIP attachment pills");
+            UiHelper.assertNoHorizontalOverflow("Meeting Room with rendered PDF, ZIP, and MD attachment pills");
 
             // 5. BT-80: Click rendered ZIP pill -> triggers direct download without lightbox or router navigation
             final String urlBefore = UiHelper.currentUrl();
@@ -282,8 +323,36 @@ public class PdfAttachments extends Leaf {
                         && zipName.equals(dlName)
                         && !UiHelper.isPresentFast(PDF_LIGHTBOX)
                         && !UiHelper.isPresentFast(IMAGE_LIGHTBOX)
+                        && !UiHelper.isPresentFast(MARKDOWN_LIGHTBOX)
                         && urlBefore.equals(UiHelper.currentUrl());
             }
+
+            // 5b. BT-83: Click rendered Markdown pill -> opens zero-XSS markdown-lightbox without Vaadin Router 404
+            UiHelper.clickVisible(this, mdLinkLoc);
+            UiHelper.waitUntil(this, Duration.ofSeconds(8), "Markdown lightbox to open from chat message pill",
+                    () -> UiHelper.isDisplayedFast(MARKDOWN_LIGHTBOX) && UiHelper.isDisplayedFast(MARKDOWN_LIGHTBOX_CODE));
+            UiHelper.assertNoHorizontalOverflow("Meeting Room Markdown Lightbox");
+
+            final WebElement mdCodeBox = UiHelper.findRaw(this, MARKDOWN_LIGHTBOX_CODE);
+            final String mdCodeText = mdCodeBox.getText();
+            final String mdMetaText = UiHelper.findRaw(this, MARKDOWN_LIGHTBOX_META).getText();
+            final WebElement mdCopyBtn = UiHelper.findRaw(this, MARKDOWN_LIGHTBOX_COPY_BUTTON);
+            final WebElement mdDlLink = UiHelper.findRaw(this, MARKDOWN_LIGHTBOX_DOWNLOAD_LINK);
+            final boolean mdOpenedOk = mdCodeText.contains("QA BT-83 Markdown Spec")
+                    && mdCodeText.contains(bot.tree.workspace.PdfAttachments.XSS_MARKDOWN_SENTINEL)
+                    && bot.tree.workspace.PdfAttachments.isMarkdownPreviewSafe(mdCodeBox)
+                    && mdMetaText.contains("line")
+                    && mdCopyBtn.isEnabled()
+                    && null != mdDlLink.getAttribute("router-ignore")
+                    && attrOrEmpty(mdDlLink, "href").endsWith(mdUrl)
+                    && urlBefore.equals(UiHelper.currentUrl());
+
+            UiHelper.clickVisible(this, MARKDOWN_LIGHTBOX_CLOSE_BUTTON);
+            UiHelper.waitUntil(this, Duration.ofSeconds(5), "Markdown lightbox to close on Close button click",
+                    () -> !UiHelper.isPresentFast(MARKDOWN_LIGHTBOX));
+            mdLightboxVerified = mdOpenedOk
+                    && !UiHelper.isPresentFast(MARKDOWN_LIGHTBOX)
+                    && urlBefore.equals(UiHelper.currentUrl());
 
             // 6. Click rendered PDF pill -> opens pdf-lightbox without Vaadin Router 404
             UiHelper.clickVisible(this, pdfLinkLoc);
@@ -319,7 +388,7 @@ public class PdfAttachments extends Leaf {
             imageLightboxVerified = !UiHelper.isPresentFast(IMAGE_LIGHTBOX)
                     && urlBefore.equals(UiHelper.currentUrl());
 
-            // 8. Verify Print View HTML renders PDF and ZIP as target=_blank <a> and PNG as <img>
+            // 8. Verify Print View HTML renders PDF, ZIP, and Markdown as target=_blank <a> and PNG as <img>
             final TeamApiClient.ApiResult printRes = TeamApiClient.fetchPrintRoomRaw(createdRoomId);
             final String html = printRes.body();
             printViewVerified = printRes.statusCode() == 200
@@ -327,6 +396,8 @@ public class PdfAttachments extends Leaf {
                     && !html.contains("<img class=\"print-md-img\" src=\"" + pdfUrl + "\"")
                     && html.contains("<a href=\"" + zipUrl + "\" target=\"_blank\" rel=\"noopener noreferrer\">\uD83D\uDCE6 ")
                     && !html.contains("<img class=\"print-md-img\" src=\"" + zipUrl + "\"")
+                    && html.contains("<a href=\"" + mdUrl + "\" target=\"_blank\" rel=\"noopener noreferrer\">\uD83D\uDCDD ")
+                    && !html.contains("<img class=\"print-md-img\" src=\"" + mdUrl + "\"")
                     && html.contains("<img class=\"print-md-img\" src=\"" + pngPath + "\"");
 
             // 9. Archive room and switch UI back to #general cleanly
@@ -360,22 +431,26 @@ public class PdfAttachments extends Leaf {
         if (sandboxExercised) {
             assertTrue(fileInputAcceptsZip,
                     "BT-80: Meeting Room file input 'accept' attribute must include application/zip and .zip");
+            assertTrue(fileInputAcceptsMd,
+                    "BT-83: Meeting Room file input 'accept' attribute must include text/markdown, .md, and .markdown");
             assertTrue(trayBadgesVerified,
-                    "Attaching PDF + PNG + ZIP in Meeting Room did not display PDF, image, and ZIP chips");
+                    "Attaching PDF + PNG + ZIP + MD in Meeting Room did not display all 4 chips");
             assertTrue(roomSwitchIsolationVerified,
-                    "BT-36/BT-80 cross-channel leak: pending attachments were not cleared on #general switch or restored on return");
+                    "BT-36/BT-80/BT-83 cross-channel leak: pending attachments were not cleared on #general switch or restored on return");
             assertTrue(renderedAttachmentsVerified,
-                    "Sent PDF/PNG/ZIP message did not render [📄 ...] and [📦 ...] links (without broken <img>) alongside valid PNG <img>");
+                    "Sent PDF/PNG/ZIP/MD message did not render [📄 ...], [📦 ...], and [📝 ...] links (without broken <img>) alongside valid PNG <img>");
             assertTrue(zeroAgentsWoken,
                     "Posting in isolated scoped channel with zero selected targets unexpectedly woke an agent");
             assertTrue(zipLinkDownloadVerified,
                     "BT-80: clicking rendered ZIP pill did not trigger direct download cleanly without opening a lightbox or hijacking router");
+            assertTrue(mdLightboxVerified,
+                    "BT-83: clicking rendered Markdown pill did not open/close zero-XSS markdown-lightbox cleanly without Vaadin Router 404");
             assertTrue(pdfLightboxVerified,
                     "Clicking rendered PDF pill did not open/close pdf-lightbox cleanly without Vaadin Router 404");
             assertTrue(imageLightboxVerified,
                     "BT-7 regression: clicking rendered PNG image did not open/close image-lightbox cleanly");
             assertTrue(printViewVerified,
-                    "Print View did not render PDF & ZIP as clickable target=_blank <a> and PNG as <img>");
+                    "Print View did not render PDF, ZIP & Markdown as clickable target=_blank <a> and PNG as <img>");
         }
         return true;
     }
@@ -408,6 +483,14 @@ public class PdfAttachments extends Leaf {
                 // Best-effort temp cleanup
             }
             tempZipFile = null;
+        }
+        if (null != tempMdFile) {
+            try {
+                Files.deleteIfExists(tempMdFile);
+            } catch (final IOException ignored) {
+                // Best-effort temp cleanup
+            }
+            tempMdFile = null;
         }
         if (!attachmentIdsToClean.isEmpty()) {
             for (final String id : List.copyOf(attachmentIdsToClean)) {
@@ -460,11 +543,23 @@ public class PdfAttachments extends Leaf {
                 // Fall back to Escape
             }
         }
-        if (UiHelper.isPresentFast(PDF_LIGHTBOX) || UiHelper.isPresentFast(IMAGE_LIGHTBOX)) {
+        if (UiHelper.isDisplayedFast(MARKDOWN_LIGHTBOX_CLOSE_BUTTON)) {
+            try {
+                UiHelper.clickVisible(this, MARKDOWN_LIGHTBOX_CLOSE_BUTTON);
+                UiHelper.waitUntil(this, Duration.ofSeconds(3), () -> !UiHelper.isPresentFast(MARKDOWN_LIGHTBOX));
+            } catch (final Exception ignored) {
+                // Fall back to Escape
+            }
+        }
+        if (UiHelper.isPresentFast(PDF_LIGHTBOX)
+                || UiHelper.isPresentFast(IMAGE_LIGHTBOX)
+                || UiHelper.isPresentFast(MARKDOWN_LIGHTBOX)) {
             sendKeys(Keys.ESCAPE);
             try {
                 UiHelper.waitUntil(this, Duration.ofSeconds(3),
-                        () -> !UiHelper.isPresentFast(PDF_LIGHTBOX) && !UiHelper.isPresentFast(IMAGE_LIGHTBOX));
+                        () -> !UiHelper.isPresentFast(PDF_LIGHTBOX)
+                                && !UiHelper.isPresentFast(IMAGE_LIGHTBOX)
+                                && !UiHelper.isPresentFast(MARKDOWN_LIGHTBOX));
             } catch (final Exception ignored) {
                 // Best-effort overlay cleanup
             }

@@ -69,6 +69,13 @@ public record Locators() {
     public static final String PDF_LIGHTBOX_CLOSE_BUTTON = "Pdf Lightbox Close Button";
     public static final String IMAGE_LIGHTBOX = "Image Lightbox";
     public static final String IMAGE_LIGHTBOX_CLOSE_BUTTON = "Image Lightbox Close Button";
+    public static final String MARKDOWN_LIGHTBOX = "Markdown Lightbox";
+    public static final String MARKDOWN_LIGHTBOX_CODE = "Markdown Lightbox Code";
+    public static final String MARKDOWN_LIGHTBOX_META = "Markdown Lightbox Meta";
+    public static final String MARKDOWN_LIGHTBOX_COPY_BUTTON = "Markdown Lightbox Copy Button";
+    public static final String MARKDOWN_LIGHTBOX_DOWNLOAD_LINK = "Markdown Lightbox Download Link";
+    public static final String MARKDOWN_LIGHTBOX_CLOSE_BUTTON = "Markdown Lightbox Close Button";
+    public static final String MARKDOWN_LIGHTBOX_ERROR = "Markdown Lightbox Error";
     public static final String FILE_PREVIEW_LIGHTBOX = "File Preview Lightbox";
     public static final String FILE_PREVIEW_CODE = "File Preview Code";
     public static final String FILE_PREVIEW_HIGHLIGHTED_LINE = "File Preview Highlighted Line";
@@ -114,6 +121,7 @@ public record Locators() {
     public static final String AGENT_ATTACH_CHIP = "Agent Attach Chip";
     public static final String AGENT_ATTACH_PDF_BADGE = "Agent Attach Pdf Badge";
     public static final String AGENT_ATTACH_ZIP_BADGE = "Agent Attach Zip Badge";
+    public static final String AGENT_ATTACH_MD_BADGE = "Agent Attach Md Badge";
     public static final String AGENT_ATTACH_REMOVE_BUTTON = "Agent Attach Remove Button";
     public static final String AGENT_ARCHIVE_BUTTON = "Agent Archive Button";
     public static final String AGENT_QUEUE_BUTTON = "Agent Queue Button";
@@ -169,6 +177,7 @@ public record Locators() {
     public static final String MEETING_ATTACH_CHIP = "Meeting Attach Chip";
     public static final String MEETING_ATTACH_PDF_BADGE = "Meeting Attach Pdf Badge";
     public static final String MEETING_ATTACH_ZIP_BADGE = "Meeting Attach Zip Badge";
+    public static final String MEETING_ATTACH_MD_BADGE = "Meeting Attach Md Badge";
     public static final String MEETING_ATTACH_IMAGE_THUMB = "Meeting Attach Image Thumb";
     public static final String MEETING_ATTACH_REMOVE_BUTTON = "Meeting Attach Remove Button";
     public static final String MEETING_CHAT_ATTACHMENT_LINK = "Meeting Chat Attachment Link";
