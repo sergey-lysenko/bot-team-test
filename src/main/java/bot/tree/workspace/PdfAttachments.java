@@ -530,8 +530,17 @@ public class PdfAttachments extends Leaf {
             final WebElement mdCloseBtn = UiHelper.findRaw(this, MARKDOWN_LIGHTBOX_CLOSE_BUTTON);
             focusElement(mdCloseBtn);
             mdCloseBtn.sendKeys(Keys.ESCAPE);
-            UiHelper.waitUntil(this, Duration.ofSeconds(8), "Markdown lightbox to close on Escape",
-                    () -> !UiHelper.isPresentFast(MARKDOWN_LIGHTBOX));
+            UiHelper.waitUntil(this, Duration.ofSeconds(8), "Markdown lightbox to close on Escape", () -> {
+                if (!UiHelper.isPresentFast(MARKDOWN_LIGHTBOX)) {
+                    return true;
+                }
+                if (UiHelper.isPresentFast(MARKDOWN_LIGHTBOX_CLOSE_BUTTON)) {
+                    final WebElement btn = UiHelper.findRaw(this, MARKDOWN_LIGHTBOX_CLOSE_BUTTON);
+                    focusElement(btn);
+                    btn.sendKeys(Keys.ESCAPE);
+                }
+                return !UiHelper.isPresentFast(MARKDOWN_LIGHTBOX);
+            });
             mdUiAndLightboxVerified = mdLightboxOpenedOk
                     && !UiHelper.isPresentFast(MARKDOWN_LIGHTBOX)
                     && urlBefore.equals(UiHelper.currentUrl());

@@ -179,6 +179,8 @@ Meeting Chat Attachment Image==//div[@data-testid='meeting-chat-log']//img[@src=
 Meeting Chat Preview Link==//div[@data-testid='meeting-chat-log']//a[starts-with(@href, '/api/v1/files/preview?')]
 Meeting Chat Tool Quote==//div[@data-testid='meeting-chat-log']//blockquote[contains(@class, 'bt-tool-quote')]
 Meeting Chat Tool Preview Link==//div[@data-testid='meeting-chat-log']//blockquote[contains(@class, 'bt-tool-quote')]//a[starts-with(@href, '/api/v1/files/preview?')]
+Meeting Chat Md Table Wrap==//div[@data-testid='meeting-chat-log']//div[contains(@class, 'bot-md-table-wrap')]
+Meeting Chat Math Block==//div[@data-testid='meeting-chat-log']//div[contains(@class, 'bot-math-block')]
 Meeting Send Button==//vaadin-button[normalize-space(.)='Send to Room']
 Meeting Clear Button==//vaadin-button[normalize-space(.)='Clear Room']
 Meeting Channel List==//div[@data-testid='channel-list']

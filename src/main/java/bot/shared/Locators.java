@@ -185,6 +185,8 @@ public record Locators() {
     public static final String MEETING_CHAT_PREVIEW_LINK = "Meeting Chat Preview Link";
     public static final String MEETING_CHAT_TOOL_QUOTE = "Meeting Chat Tool Quote";
     public static final String MEETING_CHAT_TOOL_PREVIEW_LINK = "Meeting Chat Tool Preview Link";
+    public static final String MEETING_CHAT_MD_TABLE_WRAP = "Meeting Chat Md Table Wrap";
+    public static final String MEETING_CHAT_MATH_BLOCK = "Meeting Chat Math Block";
     public static final String MEETING_SEND_BUTTON = "Meeting Send Button";
     public static final String MEETING_CLEAR_BUTTON = "Meeting Clear Button";
     public static final String MEETING_CHANNEL_LIST = "Meeting Channel List";
